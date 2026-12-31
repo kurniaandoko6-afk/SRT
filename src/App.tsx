@@ -18,19 +18,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth } from './firebase';
-import { apiFetch } from './api';
-import {
-  loadBootstrapData,
-  parseReadableError,
-  setCurrentSessionUser,
-  verifyRegisteredGoogleUser,
-} from './services/firestoreApi';
+import { apiFetch, setAuthToken } from './api';
 import {
   ROLE_ALLOWED_PAGES,
   type BootstrapPayload,
   type PageKey,
+  type SessionUser,
 } from './types';
 import { daysDifferenceFromToday } from './utils/whatsapp';
 import { AkunSheetsPage } from './components/AkunSheetsPage';
@@ -72,70 +65,54 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
-  const [verifying, setVerifying] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [deniedEmail, setDeniedEmail] = useState('');
-  const [loginSchoolName] = useState(
+  const [loginSchoolName, setLoginSchoolName] = useState(
     'Sekolah Rakyat Terintegrasi 2 Kota Lhokseumawe'
   );
   const [data, setData] = useState<BootstrapPayload | null>(null);
   const [activePage, setActivePage] = useState<PageKey>('beranda');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (!fbUser) {
-        setCurrentSessionUser(null);
-        setData(null);
-        setVerifying(false);
-        setAuthChecking(false);
-        return;
+  const checkAuthStatus = useCallback(async () => {
+    try {
+      const res = await apiFetch<{
+        loginSchoolName: string;
+      }>('/api/auth/status');
+      if (res?.loginSchoolName) {
+        setLoginSchoolName(res.loginSchoolName);
       }
-      setVerifying(true);
-      setAuthError('');
-      setDeniedEmail('');
-      try {
-        const session = await verifyRegisteredGoogleUser(fbUser);
-        const payload = await loadBootstrapData(session);
-        setData(payload);
-        setActivePage('beranda');
-      } catch (err) {
-        const code = (err as { code?: string })?.code || '';
-        if (code === 'NOT_REGISTERED' || code === 'INACTIVE') {
-          setDeniedEmail(fbUser.email || '');
-          setAuthError(err instanceof Error ? err.message : 'Akun Google Anda belum terdaftar.');
-        } else {
-          setAuthError(parseReadableError(err, 'Gagal memverifikasi akun Google.'));
-        }
-        setCurrentSessionUser(null);
-        setData(null);
-        await signOut(auth).catch(() => undefined);
-      } finally {
-        setVerifying(false);
-        setAuthChecking(false);
-      }
-    });
-    return () => unsubscribe();
+    } catch {
+      // Keep default school name
+    } finally {
+      setAuthChecking(false);
+    }
   }, []);
+
+  useEffect(() => {
+    checkAuthStatus();
+  }, [checkAuthStatus]);
 
   const refreshData = useCallback(async () => {
     try {
       const next = await apiFetch<BootstrapPayload>('/api/bootstrap');
       setData(next);
     } catch {
-      setCurrentSessionUser(null);
+      setAuthToken(null);
       setData(null);
-      await signOut(auth).catch(() => undefined);
+      checkAuthStatus();
     }
-  }, []);
+  }, [checkAuthStatus]);
 
-  const handleLogout = async () => {
-    setCurrentSessionUser(null);
+  const handleAuthenticated = (token: string, _user: SessionUser, payload: BootstrapPayload) => {
+    setAuthToken(token);
+    setData(payload);
+    setActivePage('beranda');
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
     setData(null);
     setMobileMenuOpen(false);
-    setAuthError('');
-    setDeniedEmail('');
-    await signOut(auth).catch(() => undefined);
+    checkAuthStatus();
   };
 
   const allowedPages = useMemo<PageKey[]>(
@@ -183,13 +160,7 @@ export default function App() {
     return (
       <LoginView
         loginSchoolName={loginSchoolName}
-        initialError={authError}
-        deniedEmail={deniedEmail}
-        verifying={verifying}
-        onClearDenied={() => {
-          setAuthError('');
-          setDeniedEmail('');
-        }}
+        onAuthenticated={handleAuthenticated}
       />
     );
   }

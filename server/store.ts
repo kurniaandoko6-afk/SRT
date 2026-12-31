@@ -696,7 +696,7 @@ function buildSeedDatabase(): DatabaseSchema {
     },
   ];
 
-  return {
+  const db: DatabaseSchema = {
     settings: {
       schoolName: 'SRT 2 Kota Lhokseumawe',
       loginSchoolName: 'Sekolah Rakyat Terintegrasi 2 Kota Lhokseumawe',
@@ -704,7 +704,6 @@ function buildSeedDatabase(): DatabaseSchema {
       semester: 'Genap',
       appsScriptWebhookUrl: '',
     },
-    // Empty on first boot: claimed via first-run Admin Setup form (never hardcoded passwords!)
     akun: [],
     siswa,
     guru,
@@ -720,6 +719,59 @@ function buildSeedDatabase(): DatabaseSchema {
     dataHaid,
     documents: [],
   };
+  ensurePermanentAdmin(db);
+  return db;
+}
+
+export const PERMANENT_ADMIN_ID = 'ak-admin-permanent';
+export const PERMANENT_ADMIN_USERNAME = 'Kurniaandoko';
+export const PERMANENT_ADMIN_HASH =
+  '8413fc7c1504eb3f6cdb7a105dd22691538410f8c31fe316f0b00cc33832a8de';
+
+function getPermanentAdminHash(): string {
+  const envPwd = process.env.ADMIN_PASSWORD;
+  if (envPwd && envPwd.length >= 6) {
+    return sha256Hex(envPwd);
+  }
+  return PERMANENT_ADMIN_HASH;
+}
+
+export function ensurePermanentAdmin(db: DatabaseSchema): boolean {
+  const targetHash = getPermanentAdminHash();
+  const idx = db.akun.findIndex(
+    (a) => a.id === PERMANENT_ADMIN_ID || a.username.toLowerCase() === PERMANENT_ADMIN_USERNAME.toLowerCase()
+  );
+  if (idx === -1) {
+    db.akun.unshift({
+      id: PERMANENT_ADMIN_ID,
+      username: PERMANENT_ADMIN_USERNAME,
+      passwordHash: targetHash,
+      namaLengkap: 'Administrator SRT 2',
+      role: 'Admin',
+      aktif: true,
+      createdAt: new Date().toISOString(),
+    });
+    return true;
+  }
+  const cur = db.akun[idx];
+  const needsUpdate =
+    cur.id !== PERMANENT_ADMIN_ID ||
+    cur.username !== PERMANENT_ADMIN_USERNAME ||
+    cur.role !== 'Admin' ||
+    !cur.aktif ||
+    cur.passwordHash !== targetHash;
+  if (needsUpdate) {
+    db.akun[idx] = {
+      ...cur,
+      id: PERMANENT_ADMIN_ID,
+      username: PERMANENT_ADMIN_USERNAME,
+      role: 'Admin',
+      aktif: true,
+      passwordHash: targetHash,
+    };
+    return true;
+  }
+  return false;
 }
 
 let cachedDb: DatabaseSchema | null = null;
@@ -732,6 +784,10 @@ export function loadDb(): DatabaseSchema {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       cachedDb = JSON.parse(raw) as DatabaseSchema;
       if (!cachedDb.documents) cachedDb.documents = [];
+      if (!Array.isArray(cachedDb.akun)) cachedDb.akun = [];
+      if (ensurePermanentAdmin(cachedDb)) {
+        saveDb(cachedDb);
+      }
       return cachedDb;
     } catch {
       // Fallback to fresh seed if corrupted

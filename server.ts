@@ -757,6 +757,14 @@ async function startServer() {
       return;
     }
     const current = db.akun[idx];
+    const isPermanent =
+      current.id === 'ak-admin-permanent' || current.username.toLowerCase() === 'kurniaandoko';
+    if (isPermanent && (req.body?.aktif === false || (req.body?.role && req.body.role !== 'Admin'))) {
+      res.status(400).json({
+        error: 'Akun Admin permanen Kurniaandoko tidak dapat dinonaktifkan atau diubah perannya.',
+      });
+      return;
+    }
     const nextHash =
       typeof req.body?.password === 'string' && req.body.password.length >= 6
         ? sha256Hex(req.body.password)
@@ -764,8 +772,12 @@ async function startServer() {
     db.akun[idx] = {
       ...current,
       namaLengkap: req.body?.namaLengkap ?? current.namaLengkap,
-      role: req.body?.role ?? current.role,
-      aktif: typeof req.body?.aktif === 'boolean' ? req.body.aktif : current.aktif,
+      role: isPermanent ? 'Admin' : req.body?.role ?? current.role,
+      aktif: isPermanent
+        ? true
+        : typeof req.body?.aktif === 'boolean'
+        ? req.body.aktif
+        : current.aktif,
       passwordHash: nextHash,
     };
     saveDb(db);
@@ -774,6 +786,14 @@ async function startServer() {
 
   app.delete('/api/akun/:id', requireAuth, requireRoles('Admin'), (req: AuthedRequest, res) => {
     const db = loadDb();
+    const target = db.akun.find((a) => a.id === req.params.id);
+    if (
+      target &&
+      (target.id === 'ak-admin-permanent' || target.username.toLowerCase() === 'kurniaandoko')
+    ) {
+      res.status(400).json({ error: 'Akun Admin permanen Kurniaandoko tidak dapat dihapus.' });
+      return;
+    }
     if (req.params.id === req.sessionUser!.id) {
       res.status(400).json({ error: 'Tidak dapat menghapus akun yang sedang digunakan.' });
       return;

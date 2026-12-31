@@ -2,22 +2,24 @@ import { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
-  Database,
   Download,
+  KeyRound,
   Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { apiFetch } from '../api';
-import { BOOTSTRAP_ADMIN_EMAIL } from '../firebase';
-import { seedInitialSchoolData } from '../services/firestoreApi';
+import { apiFetch, isStaticFallbackMode } from '../api';
 import type {
   AkunPengguna,
   AppSettings,
   BootstrapPayload,
   UserRole,
 } from '../types';
+import {
+  PERMANENT_ADMIN_ID,
+  PERMANENT_ADMIN_USERNAME,
+} from '../utils/staticFallbackStore';
 import { downloadCsv } from '../utils/whatsapp';
 import { useDialog } from './ConfirmContext';
 import { Modal } from './Modal';
@@ -34,10 +36,13 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const [scriptFiles, setScriptFiles] = useState<{ codeGs: string; indexHtml: string } | null>(null);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<AkunPengguna | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
   const [form, setForm] = useState({
-    email: '',
+    username: '',
     namaLengkap: '',
     role: 'Guru' as UserRole,
+    password: '',
   });
   const [webhookUrl, setWebhookUrl] = useState(data.settings.appsScriptWebhookUrl || '');
   const [tahunAjaran, setTahunAjaran] = useState(data.settings.tahunAjaran || '2026/2027');
@@ -46,7 +51,12 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const [syncMsg, setSyncMsg] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
+
+  const staticMode = isStaticFallbackMode();
+
+  const isPermanentAdmin = (a: AkunPengguna) =>
+    a.id === PERMANENT_ADMIN_ID ||
+    a.username.toLowerCase() === PERMANENT_ADMIN_USERNAME.toLowerCase();
 
   useEffect(() => {
     if (tab !== 'script' || scriptFiles) return;
@@ -79,21 +89,44 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
         body: JSON.stringify(form),
       });
       setModalOpen(false);
-      setForm({ email: '', namaLengkap: '', role: 'Guru' });
-      notify('Akun Google berhasil didaftarkan.', 'ok');
+      setForm({ username: '', namaLengkap: '', role: 'Guru', password: '' });
+      notify('Akun pengguna berhasil didaftarkan.', 'ok');
       onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan akun Google.');
+      setError(err instanceof Error ? err.message : 'Gagal membuat akun.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetPwd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget || resetPassword.length < 6) {
+      setError('Password baru minimal 6 karakter.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await apiFetch(`/api/akun/${resetTarget.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ password: resetPassword }),
+      });
+      notify(`Password untuk "${resetTarget.username}" berhasil diperbarui.`, 'ok');
+      setResetTarget(null);
+      setResetPassword('');
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah password.');
     } finally {
       setSaving(false);
     }
   };
 
   const toggleActive = async (a: AkunPengguna) => {
-    const email = a.email || a.username;
-    if (email === BOOTSTRAP_ADMIN_EMAIL) return;
+    if (isPermanentAdmin(a)) return;
     try {
-      await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
+      await apiFetch(`/api/akun/${a.id}`, {
         method: 'PUT',
         body: JSON.stringify({ aktif: !a.aktif }),
       });
@@ -104,43 +137,33 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   };
 
   const handleChangeRole = async (a: AkunPengguna, role: UserRole) => {
-    const email = a.email || a.username;
-    if (email === BOOTSTRAP_ADMIN_EMAIL) return;
+    if (isPermanentAdmin(a)) return;
     try {
-      await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
+      await apiFetch(`/api/akun/${a.id}`, {
         method: 'PUT',
         body: JSON.stringify({ role }),
       });
-      notify(`Peran ${email} diperbarui menjadi ${role}.`, 'ok');
+      notify(`Peran "${a.username}" diubah menjadi ${role}.`, 'ok');
       onRefresh();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Gagal mengubah peran.', 'err');
     }
   };
 
-  const handleSeedData = async () => {
-    const ok = await askConfirm(
-      'Muat data awal contoh (Guru, Wali Asuh, Wali Asrama, Tendik, Kelas, Mapel, Jadwal, dan Siswa) untuk SRT 2 Kota Lhokseumawe ke Firebase Firestore?',
-      { title: 'Muat Data Awal Contoh', confirmLabel: 'Muat Data' }
-    );
-    if (!ok) return;
-    setSeeding(true);
-    try {
-      await seedInitialSchoolData();
-      notify('Data awal SRT 2 Kota Lhokseumawe berhasil dimuat.', 'ok');
-      onRefresh();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Gagal memuat data awal.', 'err');
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   const handleExportAkun = () => {
     downloadCsv(
-      'AkunPengguna_Google.csv',
-      ['email', 'namaLengkap', 'role', 'aktif', 'createdAt'],
-      data.akun.map((a) => [a.email || a.username, a.namaLengkap, a.role, a.aktif, a.createdAt])
+      'AkunPengguna_SHA256.csv',
+      ['id', 'username', 'passwordHash', 'namaLengkap', 'role', 'refId', 'aktif', 'createdAt'],
+      data.akun.map((a) => [
+        a.id,
+        a.username,
+        a.passwordHash || '',
+        a.namaLengkap,
+        a.role,
+        a.refId || '',
+        a.aktif,
+        a.createdAt,
+      ])
     );
   };
 
@@ -208,34 +231,25 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-            Akun Google Terdaftar &amp; Apps Script
+            Akun Pengguna &amp; Integrasi Apps Script
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Hanya akun Google yang didaftarkan di bawah ini yang dapat masuk ke SRT-DiHatiKu. Akun utama{' '}
-            <span className="font-mono font-semibold text-[#0B2545]">{BOOTSTRAP_ADMIN_EMAIL}</span>{' '}
-            ditetapkan permanen sebagai Admin.
+            Kelola username dan password (hash SHA-256 skema tab AkunPengguna). Akun{' '}
+            <span className="font-mono font-semibold text-[#0B2545]">
+              {PERMANENT_ADMIN_USERNAME}
+            </span>{' '}
+            aktif permanen sebagai Admin.
           </p>
         </div>
         {tab === 'akun' && (
           <div className="flex flex-wrap items-center gap-2">
-            {data.siswa.length === 0 && data.guru.length === 0 && (
-              <button
-                type="button"
-                disabled={seeding}
-                onClick={handleSeedData}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#C99A2E] hover:bg-[#b88b26] text-white rounded-lg disabled:opacity-60 cursor-pointer"
-              >
-                <Database className="w-3.5 h-3.5" />
-                {seeding ? 'Memuat...' : 'Muat Data Awal Contoh'}
-              </button>
-            )}
             <button
               type="button"
               onClick={handleExportAkun}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded-lg cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor CSV
+              Ekspor AkunPengguna CSV
             </button>
             <button
               type="button"
@@ -246,11 +260,17 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0B2545] hover:bg-[#10325C] text-white rounded-lg cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Daftarkan Akun Google
+              Tambah Akun
             </button>
           </div>
         )}
       </div>
+
+      {staticMode && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 leading-relaxed">
+          <strong>Mode Hosting Statis (Vercel):</strong> Perubahan akun dan data saat ini disimpan di penyimpanan browser perangkat ini. Untuk berbagi data lintas perangkat secara otomatis, pasang <strong>Code.gs &amp; Index.html</strong> di Google Apps Script atau hubungkan URL Web App pada tab Apps Script.
+        </div>
+      )}
 
       <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
         <button
@@ -260,7 +280,7 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             tab === 'akun' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
           }`}
         >
-          Akun Google Terdaftar
+          Tab AkunPengguna (SHA-256)
         </button>
         <button
           type="button"
@@ -279,39 +299,39 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
-                  <th className="py-3 px-4 whitespace-nowrap">Email Google</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Username</th>
                   <th className="py-3 px-4 whitespace-nowrap">Nama Lengkap</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Peran Akses</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Peran</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Hash Password (SHA-256)</th>
                   <th className="py-3 px-4 whitespace-nowrap">Status</th>
                   <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
                 {data.akun.map((a) => {
-                  const email = a.email || a.username;
-                  const isRoot = email === BOOTSTRAP_ADMIN_EMAIL;
+                  const permanent = isPermanentAdmin(a);
                   return (
-                    <tr key={email} className="hover:bg-slate-50/70">
+                    <tr key={a.id} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4 font-mono text-xs font-medium text-slate-900 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <span>{email}</span>
-                          {isRoot && (
+                          <span>{a.username}</span>
+                          {permanent && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-sans font-semibold bg-[#0B2545]/10 text-[#0B2545] rounded-full">
                               <ShieldCheck className="w-3 h-3 text-[#C99A2E]" />
-                              Admin Utama
+                              Admin Permanen
                             </span>
                           )}
                         </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">{a.namaLengkap}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        {isRoot ? (
+                        {permanent ? (
                           <span className="text-xs font-semibold text-[#0B2545]">Admin</span>
                         ) : (
                           <select
                             value={a.role}
                             onChange={(e) => handleChangeRole(a, e.target.value as UserRole)}
-                            className="px-2.5 py-1 text-xs border border-slate-300 rounded-md bg-white text-slate-700"
+                            className="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white text-slate-700"
                           >
                             <option value="Admin">Admin</option>
                             <option value="Guru">Guru</option>
@@ -321,43 +341,61 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                           </select>
                         )}
                       </td>
+                      <td
+                        className="py-3 px-4 font-mono text-[11px] text-slate-500 max-w-[220px] truncate"
+                        title={a.passwordHash}
+                      >
+                        {a.passwordHash || '-'}
+                      </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <button
                           type="button"
-                          disabled={isRoot}
+                          disabled={permanent}
                           onClick={() => toggleActive(a)}
                           className={`text-xs font-semibold ${
-                            isRoot ? 'cursor-default text-emerald-700' : 'cursor-pointer'
+                            permanent ? 'cursor-default text-emerald-700' : 'cursor-pointer'
                           } ${a.aktif ? 'text-emerald-700' : 'text-red-700'}`}
                         >
                           {a.aktif ? 'Aktif' : 'Nonaktif'}
                         </button>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        {!isRoot && email !== (data.user.email || data.user.username) && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const ok = await askConfirm(
-                                `Hapus akses akun Google "${email}"?`,
-                                {
-                                  title: 'Hapus Akun Google',
+                        <div className="inline-flex items-center gap-1">
+                          {!permanent && (
+                            <button
+                              type="button"
+                              title="Reset Password"
+                              onClick={() => {
+                                setError('');
+                                setResetPassword('');
+                                setResetTarget(a);
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-[#0B2545] hover:bg-slate-100 cursor-pointer"
+                            >
+                              <KeyRound className="w-4 h-4" />
+                            </button>
+                          )}
+                          {!permanent && a.id !== data.user.id && (
+                            <button
+                              type="button"
+                              title="Hapus Akun"
+                              onClick={async () => {
+                                const ok = await askConfirm(`Hapus akun "${a.username}"?`, {
+                                  title: 'Hapus Akun',
                                   confirmLabel: 'Hapus',
                                   danger: true,
-                                }
-                              );
-                              if (!ok) return;
-                              await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
-                                method: 'DELETE',
-                              });
-                              notify(`Akun "${email}" berhasil dihapus.`, 'ok');
-                              onRefresh();
-                            }}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                                });
+                                if (!ok) return;
+                                await apiFetch(`/api/akun/${a.id}`, { method: 'DELETE' });
+                                notify(`Akun "${a.username}" berhasil dihapus.`, 'ok');
+                                onRefresh();
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -500,44 +538,22 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
         </div>
       )}
 
-      {/* Add Google Account Modal */}
-      <Modal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Daftarkan Akun Google Baru"
-      >
+      {/* Add Account Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Tambah Akun Pengguna Baru">
         <form onSubmit={handleCreateAccount} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Email Akun Google *
-              </label>
-              <input
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="contoh@gmail.com"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Nama Lengkap *
-              </label>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Username *</label>
               <input
                 type="text"
                 required
-                value={form.namaLengkap}
-                onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
-                placeholder="Nama lengkap guru / wali asuh / staf"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                value={form.username}
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
             </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Peran Akses *
-              </label>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Peran *</label>
               <select
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
@@ -550,10 +566,31 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                 <option value="Tendik">Tendik</option>
               </select>
             </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap *</label>
+              <input
+                type="text"
+                required
+                value={form.namaLengkap}
+                onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Password Awal (otomatis di-hash SHA-256) *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder="Minimal 6 karakter"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
           </div>
-          <p className="text-[11px] text-slate-500">
-            Pengguna cukup menekan tombol <strong>Masuk dengan Akun Google</strong> menggunakan email ini — tidak perlu membuat kata sandi terpisah.
-          </p>
           {error && (
             <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
               {error}
@@ -572,7 +609,51 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
               disabled={saving}
               className="px-5 py-2 text-xs font-semibold text-white bg-[#0B2545] hover:bg-[#10325C] rounded-lg cursor-pointer"
             >
-              {saving ? 'Menyimpan...' : 'Daftarkan Akun'}
+              {saving ? 'Menyimpan...' : 'Simpan Akun'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reset Password Modal */}
+      <Modal
+        open={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+        title={`Reset Password — ${resetTarget?.username || ''}`}
+      >
+        <form onSubmit={handleResetPwd} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Password Baru (minimal 6 karakter, otomatis di-hash SHA-256) *
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+          </div>
+          {error && (
+            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              {error}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setResetTarget(null)}
+              className="px-4 py-2 text-xs border border-slate-300 rounded-lg cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 text-xs font-semibold text-white bg-[#0B2545] hover:bg-[#10325C] rounded-lg cursor-pointer"
+            >
+              {saving ? 'Menyimpan...' : 'Simpan Password Baru'}
             </button>
           </div>
         </form>

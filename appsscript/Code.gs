@@ -142,6 +142,24 @@ function setupSheets() {
       { id: 'jd-3', hari: hari, jamKe: '3-4', waktuMulai: '09:05', waktuSelesai: '10:25', kelasId: 'kl-srma10', mapelId: 'mp-3', guruId: 'gr-1', ruang: 'R.301' },
     ]);
   }
+  // Pastikan akun Admin permanen Kurniaandoko selalu tersedia di tab AkunPengguna
+  const permanentHash = '8413fc7c1504eb3f6cdb7a105dd22691538410f8c31fe316f0b00cc33832a8de';
+  const akunRows = readTable_('AkunPengguna');
+  const hasPermAdmin = akunRows.some(function (a) {
+    return a.id === 'ak-admin-permanent' || String(a.username || '').toLowerCase() === 'kurniaandoko';
+  });
+  if (!hasPermAdmin) {
+    appendRowObject_('AkunPengguna', {
+      id: 'ak-admin-permanent',
+      username: 'Kurniaandoko',
+      passwordHash: permanentHash,
+      namaLengkap: 'Administrator SRT 2',
+      role: 'Admin',
+      refId: '',
+      aktif: true,
+      createdAt: new Date().toISOString(),
+    });
+  }
   return { ok: true, message: 'Semua 13 tab Google Sheets SRT-DiHatiKu berhasil disiapkan.' };
 }
 
@@ -598,6 +616,9 @@ function toggleAkunActive(token, id) {
   if (user.id === id) throw new Error('Tidak dapat menonaktifkan akun sendiri.');
   const target = readTable_('AkunPengguna').find(function (a) { return a.id === id; });
   if (!target) throw new Error('Akun tidak ditemukan.');
+  if (target.id === 'ak-admin-permanent' || String(target.username || '').toLowerCase() === 'kurniaandoko') {
+    throw new Error('Akun Admin permanen Kurniaandoko tidak dapat dinonaktifkan.');
+  }
   updateRowObject_('AkunPengguna', id, Object.assign({}, target, { aktif: !target.aktif }));
   return { ok: true };
 }
@@ -605,6 +626,10 @@ function toggleAkunActive(token, id) {
 function deleteAkun(token, id) {
   const user = requireSession_(token, ['Admin']);
   if (user.id === id) throw new Error('Tidak dapat menghapus akun sendiri.');
+  const target = readTable_('AkunPengguna').find(function (a) { return a.id === id; });
+  if (target && (target.id === 'ak-admin-permanent' || String(target.username || '').toLowerCase() === 'kurniaandoko')) {
+    throw new Error('Akun Admin permanen Kurniaandoko tidak dapat dihapus.');
+  }
   deleteRowById_('AkunPengguna', id);
   return { ok: true };
 }

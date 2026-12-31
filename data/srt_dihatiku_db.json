@@ -6,7 +6,17 @@
     "semester": "Genap",
     "appsScriptWebhookUrl": ""
   },
-  "akun": [],
+  "akun": [
+    {
+      "id": "ak-admin-permanent",
+      "username": "Kurniaandoko",
+      "passwordHash": "8413fc7c1504eb3f6cdb7a105dd22691538410f8c31fe316f0b00cc33832a8de",
+      "namaLengkap": "Administrator SRT 2",
+      "role": "Admin",
+      "aktif": true,
+      "createdAt": "2026-12-31T04:27:16.017Z"
+    }
+  ],
   "siswa": [
     {
       "id": "sw-1",
