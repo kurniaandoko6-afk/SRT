@@ -64,6 +64,8 @@ export interface Guru extends PhotoFraming {
   jenisKelamin: JenisKelamin;
   jenjang: Jenjang | 'Semua';
   mapelUtama: string;
+  tugasTambahan?: string;
+  tugasTambahanDetail?: string;
   noHp: string;
   email: string;
   alamat: string;
@@ -225,6 +227,71 @@ export const JENJANG_LABEL: Record<Jenjang, string> = {
 };
 
 export const HARI_LIST: Hari[] = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+export const TUGAS_TAMBAHAN_OPTIONS = [
+  'Tidak Ada',
+  'Kepala Sekolah',
+  'Wakil Kepala Sekolah',
+  'Kepala Laboratorium',
+  'Kepala Perpustakaan',
+  'Kepala Bengkel / Unit Produksi',
+  'Pembina OSIS / Ekstrakurikuler',
+  'Koordinator P5 / Proyek',
+  'Koordinator Bimbingan Konseling',
+  'Lainnya',
+] as const;
+
+export const WAKASEK_BIDANG_OPTIONS = [
+  'Kurikulum',
+  'Kesiswaan',
+  'Hubungan Masyarakat',
+  'Sarana dan Prasarana',
+  'Lainnya',
+] as const;
+
+export const LAB_JENIS_OPTIONS = [
+  'IPA',
+  'Kimia',
+  'Fisika',
+  'Biologi',
+  'Komputer / TIK',
+  'Bahasa',
+  'IPS',
+  'Lainnya',
+] as const;
+
+export function formatTugasTambahan(
+  guru: Pick<Guru, 'tugasTambahan' | 'tugasTambahanDetail'>
+): string {
+  const tugas = (guru.tugasTambahan || '').trim();
+  const detail = (guru.tugasTambahanDetail || '').trim();
+  if (!tugas || tugas === 'Tidak Ada') return '';
+  if (tugas === 'Wakil Kepala Sekolah') {
+    return detail ? `Wakil Kepala Sekolah Bidang ${detail}` : tugas;
+  }
+  if (tugas === 'Kepala Laboratorium') {
+    return detail ? `Kepala Laboratorium ${detail}` : tugas;
+  }
+  if (tugas === 'Lainnya') {
+    return detail || 'Tugas Tambahan Lainnya';
+  }
+  return detail ? `${tugas} (${detail})` : tugas;
+}
+
+export function suggestUsernameFromStaff(nama: string, fallbackId?: string): string {
+  const cleaned = nama
+    .toLowerCase()
+    .replace(/\b(dr|drs|dra|h|hj|ir|ns|ustadz|ustadzah|bapak|ibu|s\.pd\.i?|m\.pd|s\.si|s\.kom|s\.kep|a\.md|s\.ag|s\.e|m\.si)\b\.?/gi, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const candidate =
+    cleaned.length >= 2
+      ? `${cleaned[0]}.${cleaned[1]}`
+      : cleaned[0] || String(fallbackId || 'pengguna').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+  return candidate.slice(0, 24);
+}
 
 export type PageKey =
   | 'beranda'

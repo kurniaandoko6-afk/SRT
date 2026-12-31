@@ -411,6 +411,7 @@ export default function App() {
               tendik={data.tendik}
               kelas={data.kelas}
               siswa={data.siswa}
+              akun={data.akun}
               role={data.user.role}
               onRefresh={refreshData}
             />
@@ -424,6 +425,7 @@ export default function App() {
               tendik={data.tendik}
               kelas={data.kelas}
               siswa={data.siswa}
+              akun={data.akun}
               role={data.user.role}
               onRefresh={refreshData}
             />
@@ -437,6 +439,7 @@ export default function App() {
               tendik={data.tendik}
               kelas={data.kelas}
               siswa={data.siswa}
+              akun={data.akun}
               role={data.user.role}
               onRefresh={refreshData}
             />
@@ -450,6 +453,7 @@ export default function App() {
               tendik={data.tendik}
               kelas={data.kelas}
               siswa={data.siswa}
+              akun={data.akun}
               role={data.user.role}
               onRefresh={refreshData}
             />

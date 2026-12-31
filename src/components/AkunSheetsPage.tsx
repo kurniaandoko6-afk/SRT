@@ -3,6 +3,8 @@ import {
   Check,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   KeyRound,
   Plus,
   RefreshCw,
@@ -51,8 +53,23 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const [syncMsg, setSyncMsg] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
+  const [showResetPwd, setShowResetPwd] = useState(false);
 
   const staticMode = isStaticFallbackMode();
+
+  const staffNameById = (refId?: string): string => {
+    if (!refId) return '';
+    const g = data.guru.find((x) => x.id === refId);
+    if (g) return `Guru: ${g.nama}`;
+    const wa = data.waliAsuh.find((x) => x.id === refId);
+    if (wa) return `Wali Asuh: ${wa.nama}`;
+    const wm = data.waliAsrama.find((x) => x.id === refId);
+    if (wm) return `Wali Asrama: ${wm.nama}`;
+    const td = data.tendik.find((x) => x.id === refId);
+    if (td) return `Tendik: ${td.nama}`;
+    return '';
+  };
 
   const isPermanentAdmin = (a: AkunPengguna) =>
     a.id === PERMANENT_ADMIN_ID ||
@@ -82,15 +99,25 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const cleanUser = form.username.trim().toLowerCase();
+    if (cleanUser.length < 3 || !/^[a-z0-9._-]+$/.test(cleanUser)) {
+      setError('Username minimal 3 karakter (hanya huruf, angka, titik, garis bawah, atau strip, tanpa spasi).');
+      return;
+    }
+    if (form.password.length < 6) {
+      setError('Password minimal 6 karakter.');
+      return;
+    }
     setSaving(true);
     try {
       await apiFetch('/api/akun', {
         method: 'POST',
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, username: cleanUser }),
       });
       setModalOpen(false);
       setForm({ username: '', namaLengkap: '', role: 'Guru', password: '' });
-      notify('Akun pengguna berhasil didaftarkan.', 'ok');
+      setShowPwd(false);
+      notify(`Akun "${cleanUser}" berhasil didaftarkan dan siap digunakan.`, 'ok');
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal membuat akun.');
@@ -268,7 +295,7 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
 
       {staticMode && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 leading-relaxed">
-          <strong>Mode Hosting Statis (Vercel):</strong> Perubahan akun dan data saat ini disimpan di penyimpanan browser perangkat ini. Untuk berbagi data lintas perangkat secara otomatis, pasang <strong>Code.gs &amp; Index.html</strong> di Google Apps Script atau hubungkan URL Web App pada tab Apps Script.
+          <strong>Penting — Mode Hosting Statis (Vercel):</strong> Akun yang dibuat di sini hanya tersimpan di penyimpanan browser perangkat ini (<strong>tidak otomatis muncul di HP atau komputer pengguna lain</strong>). Agar semua pengguna bisa login lintas perangkat dengan username &amp; password yang Anda daftarkan, pasang <strong>Code.gs &amp; Index.html</strong> di <strong>Google Apps Script</strong> (tab sebelah) dan bagikan tautan Web App-nya.
         </div>
       )}
 
@@ -323,7 +350,14 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap">{a.namaLengkap}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <div>
+                          <p className="text-slate-900">{a.namaLengkap}</p>
+                          {a.refId && staffNameById(a.refId) && (
+                            <p className="text-[11px] text-slate-500">{staffNameById(a.refId)}</p>
+                          )}
+                        </div>
+                      </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {permanent ? (
                           <span className="text-xs font-semibold text-[#0B2545]">Admin</span>
@@ -548,7 +582,10 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                 type="text"
                 required
                 value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, username: e.target.value.replace(/\s+/g, '').toLowerCase() })
+                }
+                placeholder="tanpa spasi, cth: budi.santoso"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
             </div>
@@ -580,15 +617,25 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 Password Awal (otomatis di-hash SHA-256) *
               </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Minimal 6 karakter"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+              <div className="relative">
+                <input
+                  type={showPwd ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="Minimal 6 karakter"
+                  className="w-full pl-3 pr-10 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Tampilkan password"
+                >
+                  {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
           {error && (
@@ -626,14 +673,24 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Password Baru (minimal 6 karakter, otomatis di-hash SHA-256) *
             </label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={resetPassword}
-              onChange={(e) => setResetPassword(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            />
+            <div className="relative">
+              <input
+                type={showResetPwd ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                className="w-full pl-3 pr-10 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+              <button
+                type="button"
+                onClick={() => setShowResetPwd((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Tampilkan password"
+              >
+                {showResetPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
           {error && (
             <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getInitials, safeImageSrc } from '../utils/whatsapp';
 import type { PhotoFraming } from '../types';
 
@@ -41,12 +41,17 @@ export function AvatarFramed({
 }: AvatarFramedProps) {
   const [imgError, setImgError] = useState(false);
   const src = safeImageSrc(photoUrl);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
   const showImage = Boolean(src) && !imgError;
 
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-full border border-slate-200 flex items-center justify-center font-semibold select-none ${
-        showImage ? 'bg-slate-100' : pickPalette(name || '?')
+      className={`relative shrink-0 overflow-hidden rounded-xl border border-slate-200 flex items-center justify-center font-semibold select-none ${
+        showImage ? 'bg-white' : pickPalette(name || '?')
       } ${SIZE_CLASSES[size]} ${className}`}
       title={name}
     >
@@ -56,7 +61,7 @@ export function AvatarFramed({
           alt={`Foto ${name}`}
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
-          className="w-full h-full object-cover pointer-events-none select-none"
+          className="w-full h-full object-contain pointer-events-none select-none"
           style={{
             transform: `translate(${photoOffsetX}%, ${photoOffsetY}%) scale(${photoZoom})`,
             transformOrigin: 'center center',

@@ -26,7 +26,7 @@ const SESSION_TTL_SECONDS = 21600; // 6 jam
 const SHEET_SCHEMA = {
   AkunPengguna: ['id', 'username', 'passwordHash', 'namaLengkap', 'role', 'refId', 'aktif', 'createdAt'],
   Siswa: ['id', 'nis', 'nisn', 'nama', 'jenisKelamin', 'jenjang', 'kelasId', 'noHp', 'noHpOrtu', 'namaOrtu', 'alamat', 'kamarAsrama', 'waliAsuhIds', 'waliAsramaIds', 'qrCode', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
-  Guru: ['id', 'nip', 'nama', 'jenisKelamin', 'jenjang', 'mapelUtama', 'noHp', 'email', 'alamat', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
+  Guru: ['id', 'nip', 'nama', 'jenisKelamin', 'jenjang', 'mapelUtama', 'tugasTambahan', 'tugasTambahanDetail', 'noHp', 'email', 'alamat', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
   WaliAsuh: ['id', 'nipId', 'nama', 'jenisKelamin', 'jenjangBinaan', 'kelompokAsuh', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
   WaliAsrama: ['id', 'nipId', 'nama', 'jenisKelamin', 'gedungAsrama', 'jenisAsrama', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
   Tendik: ['id', 'nipId', 'nama', 'jenisKelamin', 'jabatan', 'unitKerja', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY'],
@@ -87,9 +87,9 @@ function setupSheets() {
   // Isi data awal contoh jika tab Siswa masih kosong
   if (readTable_('Guru').length === 0) {
     writeTableObjects_('Guru', [
-      { id: 'gr-1', nip: '198604122011011004', nama: 'Teuku Zulfikar, S.Pd.', jenisKelamin: 'L', jenjang: 'SRMA', mapelUtama: 'Matematika', noHp: '081269001122', email: 'zulfikar@srt2lsm.sch.id', alamat: 'Jl. Merdeka Barat, Lhokseumawe', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
-      { id: 'gr-2', nip: '198908212014022003', nama: 'Cut Marlina, S.Pd., M.Pd.', jenisKelamin: 'P', jenjang: 'SRMP', mapelUtama: 'Bahasa Indonesia', noHp: '081370112233', email: 'marlina@srt2lsm.sch.id', alamat: 'Jl. Darussalam, Banda Sakti', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
-      { id: 'gr-3', nip: '199211172020122011', nama: 'Rahmawati, S.Pd.I.', jenisKelamin: 'P', jenjang: 'SRD', mapelUtama: 'Pendidikan Agama & Tematik', noHp: '082165334455', email: 'rahmawati@srt2lsm.sch.id', alamat: 'Uteun Kot, Muara Dua', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
+      { id: 'gr-1', nip: '198604122011011004', nama: 'Teuku Zulfikar, S.Pd.', jenisKelamin: 'L', jenjang: 'SRMA', mapelUtama: 'Matematika', tugasTambahan: 'Wakil Kepala Sekolah', tugasTambahanDetail: 'Kurikulum', noHp: '081269001122', email: 'zulfikar@srt2lsm.sch.id', alamat: 'Jl. Merdeka Barat, Lhokseumawe', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
+      { id: 'gr-2', nip: '198908212014022003', nama: 'Cut Marlina, S.Pd., M.Pd.', jenisKelamin: 'P', jenjang: 'SRMP', mapelUtama: 'Bahasa Indonesia', tugasTambahan: 'Kepala Perpustakaan', tugasTambahanDetail: '', noHp: '081370112233', email: 'marlina@srt2lsm.sch.id', alamat: 'Jl. Darussalam, Banda Sakti', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
+      { id: 'gr-3', nip: '199211172020122011', nama: 'Rahmawati, S.Pd.I.', jenisKelamin: 'P', jenjang: 'SRD', mapelUtama: 'Pendidikan Agama & Tematik', tugasTambahan: 'Tidak Ada', tugasTambahanDetail: '', noHp: '082165334455', email: 'rahmawati@srt2lsm.sch.id', alamat: 'Uteun Kot, Muara Dua', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
     ]);
   }
   if (readTable_('WaliAsuh').length === 0) {
@@ -589,12 +589,12 @@ function saveAkun(token, item) {
   const cleanName = String(item.namaLengkap || '').trim();
   const cleanPwd = String(item.password || '');
   if (cleanUser.length < 3 || !/^[a-z0-9._-]+$/.test(cleanUser)) {
-    throw new Error('Username minimal 3 karakter alfanumerik.');
+    throw new Error('Username minimal 3 karakter (hanya huruf, angka, titik, garis bawah, atau strip, tanpa spasi).');
   }
   if (!cleanName) throw new Error('Nama lengkap wajib diisi.');
   if (cleanPwd.length < 6) throw new Error('Password minimal 6 karakter.');
   const existing = readTable_('AkunPengguna').find(function (a) {
-    return String(a.username).toLowerCase() === cleanUser;
+    return String(a.username).trim().toLowerCase() === cleanUser;
   });
   if (existing) throw new Error('Username sudah terdaftar.');
   const rec = {
@@ -603,7 +603,7 @@ function saveAkun(token, item) {
     passwordHash: sha256Hex(cleanPwd),
     namaLengkap: cleanName,
     role: item.role || 'Guru',
-    refId: '',
+    refId: item.refId ? String(item.refId) : '',
     aktif: true,
     createdAt: new Date().toISOString(),
   };

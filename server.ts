@@ -711,6 +711,8 @@ async function startServer() {
   );
 
   // ── AKUN PENGGUNA & APPS SCRIPT SYNC (Admin Only) ────────────
+  const VALID_ROLES: UserRole[] = ['Admin', 'Guru', 'Wali Asuh', 'Wali Asrama', 'Tendik'];
+
   app.post('/api/akun', requireAuth, requireRoles('Admin'), (req, res) => {
     const db = loadDb();
     const username = String(req.body?.username || '').trim().toLowerCase();
@@ -719,7 +721,9 @@ async function startServer() {
     const role = req.body?.role as UserRole;
 
     if (username.length < 3 || !/^[a-z0-9._-]+$/.test(username)) {
-      res.status(400).json({ error: 'Username minimal 3 karakter alfanumerik.' });
+      res.status(400).json({
+        error: 'Username minimal 3 karakter (hanya huruf, angka, titik, garis bawah, atau strip, tanpa spasi).',
+      });
       return;
     }
     if (password.length < 6) {
@@ -730,8 +734,12 @@ async function startServer() {
       res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
       return;
     }
+    if (!VALID_ROLES.includes(role)) {
+      res.status(400).json({ error: 'Peran akun tidak valid.' });
+      return;
+    }
     if (db.akun.some((a) => a.username.toLowerCase() === username)) {
-      res.status(409).json({ error: 'Username sudah terdaftar.' });
+      res.status(409).json({ error: `Username "${username}" sudah terdaftar.` });
       return;
     }
     const item = {
@@ -765,14 +773,27 @@ async function startServer() {
       });
       return;
     }
+    if (
+      typeof req.body?.password === 'string' &&
+      req.body.password.length > 0 &&
+      req.body.password.length < 6
+    ) {
+      res.status(400).json({ error: 'Password baru minimal 6 karakter.' });
+      return;
+    }
     const nextHash =
       typeof req.body?.password === 'string' && req.body.password.length >= 6
         ? sha256Hex(req.body.password)
         : current.passwordHash;
+    const nextRole =
+      typeof req.body?.role === 'string' && VALID_ROLES.includes(req.body.role as UserRole)
+        ? (req.body.role as UserRole)
+        : current.role;
     db.akun[idx] = {
       ...current,
-      namaLengkap: req.body?.namaLengkap ?? current.namaLengkap,
-      role: isPermanent ? 'Admin' : req.body?.role ?? current.role,
+      namaLengkap: req.body?.namaLengkap ? String(req.body.namaLengkap).trim() : current.namaLengkap,
+      role: isPermanent ? 'Admin' : nextRole,
+      refId: typeof req.body?.refId === 'string' ? req.body.refId || undefined : current.refId,
       aktif: isPermanent
         ? true
         : typeof req.body?.aktif === 'boolean'

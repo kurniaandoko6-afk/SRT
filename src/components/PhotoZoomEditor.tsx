@@ -17,6 +17,7 @@ export function PhotoZoomEditor({
   onChange,
 }: PhotoZoomEditorProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [error, setError] = useState('');
@@ -35,10 +36,10 @@ export function PhotoZoomEditor({
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        // Compress to max 600px side for fast database & Google Sheets storage
-        const maxSide = 600;
-        let w = img.width;
-        let h = img.height;
+        // Pertahankan rasio asli foto tanpa memotong bagian mana pun
+        const maxSide = 720;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
         if (w > maxSide || h > maxSide) {
           if (w > h) {
             h = Math.round((h * maxSide) / w);
@@ -53,10 +54,29 @@ export function PhotoZoomEditor({
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL('image/jpeg', 0.85);
+
+        let outputUrl = '';
+        if (file.type === 'image/png') {
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          outputUrl = canvas.toDataURL('image/png');
+          // Jika PNG terlalu besar, simpan sebagai JPEG dengan latar putih bersih
+          if (outputUrl.length > 350000) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            outputUrl = canvas.toDataURL('image/jpeg', 0.9);
+          }
+        } else {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          outputUrl = canvas.toDataURL('image/jpeg', 0.9);
+        }
+
+        // Reset ke kondisi utuh seperti saat diunggah (1.00×, tengah)
         onChange({
-          photoUrl: compressed,
+          photoUrl: outputUrl,
           photoZoom: 1,
           photoOffsetX: 0,
           photoOffsetY: 0,
@@ -79,8 +99,11 @@ export function PhotoZoomEditor({
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging || !dragStartRef.current) return;
-    const dx = ((e.clientX - dragStartRef.current.x) / 140) * 100;
-    const dy = ((e.clientY - dragStartRef.current.y) / 140) * 100;
+    const rect = frameRef.current?.getBoundingClientRect();
+    const basisW = rect?.width || 144;
+    const basisH = rect?.height || 144;
+    const dx = ((e.clientX - dragStartRef.current.x) / basisW) * 100;
+    const dy = ((e.clientY - dragStartRef.current.y) / basisH) * 100;
     onChange({
       photoUrl,
       photoZoom,
@@ -94,16 +117,29 @@ export function PhotoZoomEditor({
     dragStartRef.current = null;
   };
 
+  const updateZoom = (next: number) => {
+    const clamped = Math.round(clamp(next, 0.5, 3) * 100) / 100;
+    onChange({
+      photoUrl,
+      photoZoom: clamped,
+      photoOffsetX,
+      photoOffsetY,
+    });
+  };
+
   return (
     <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70">
       <div className="flex flex-col sm:flex-row items-center gap-4">
         <div
+          ref={frameRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          className={`relative w-28 h-28 rounded-full overflow-hidden border-2 border-white shadow-sm ring-1 ring-slate-200 shrink-0 select-none touch-none flex items-center justify-center bg-[#E6F2EE] text-[#0D5C48] text-2xl font-semibold ${
-            src ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : ''
+          className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-xl overflow-hidden border border-slate-200 shadow-sm shrink-0 select-none touch-none flex items-center justify-center ${
+            src
+              ? `bg-white ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`
+              : 'bg-[#E6F2EE] text-[#0D5C48] text-2xl font-semibold'
           }`}
           title={src ? 'Seret untuk menggeser posisi foto' : 'Unggah foto profil'}
         >
@@ -113,7 +149,7 @@ export function PhotoZoomEditor({
               alt="Pratinjau foto"
               draggable={false}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover pointer-events-none"
+              className="w-full h-full object-contain pointer-events-none"
               style={{
                 transform: `translate(${photoOffsetX}%, ${photoOffsetY}%) scale(${photoZoom})`,
                 transformOrigin: 'center center',
@@ -147,10 +183,10 @@ export function PhotoZoomEditor({
                   type="button"
                   onClick={() => onChange({ photoUrl, photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 })}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg cursor-pointer"
-                  title="Reset zoom & posisi"
+                  title="Kembalikan ke ukuran asli 100% dan posisi tengah"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
+                  Ukuran Asli
                 </button>
                 <button
                   type="button"
@@ -172,20 +208,13 @@ export function PhotoZoomEditor({
                   Seret foto untuk menggeser posisi
                 </span>
                 <span className="font-mono tabular-nums font-medium text-slate-800">
-                  {photoZoom.toFixed(2)}×
+                  {Math.round(photoZoom * 100)}% ({photoZoom.toFixed(2)}×)
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    onChange({
-                      photoUrl,
-                      photoZoom: Math.max(0.8, Math.round((photoZoom - 0.1) * 10) / 10),
-                      photoOffsetX,
-                      photoOffsetY,
-                    })
-                  }
+                  onClick={() => updateZoom(photoZoom - 0.1)}
                   className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                   aria-label="Zoom Out"
                 >
@@ -193,40 +222,29 @@ export function PhotoZoomEditor({
                 </button>
                 <input
                   type="range"
-                  min={0.8}
+                  min={0.5}
                   max={3}
                   step={0.05}
                   value={photoZoom}
-                  onChange={(e) =>
-                    onChange({
-                      photoUrl,
-                      photoZoom: Number(e.target.value),
-                      photoOffsetX,
-                      photoOffsetY,
-                    })
-                  }
+                  onChange={(e) => updateZoom(Number(e.target.value))}
                   className="flex-1 accent-[#0B2545] cursor-pointer"
                 />
                 <button
                   type="button"
-                  onClick={() =>
-                    onChange({
-                      photoUrl,
-                      photoZoom: Math.min(3, Math.round((photoZoom + 0.1) * 10) / 10),
-                      photoOffsetX,
-                      photoOffsetY,
-                    })
-                  }
+                  onClick={() => updateZoom(photoZoom + 0.1)}
                   className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                   aria-label="Zoom In"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
               </div>
+              <p className="text-[11px] text-slate-500">
+                Foto dijaga utuh sesuai rasio asli saat diunggah tanpa dipotong.
+              </p>
             </div>
           ) : (
             <p className="text-xs text-slate-500">
-              Unggah foto JPG, PNG, atau WEBP. Setelah diunggah, atur pembesaran (zoom in/out) dan geser posisi wajah sesuai kebutuhan.
+              Unggah foto JPG, PNG, atau WEBP. Rasio dan tampilan awal foto dijaga utuh tanpa terpotong, lalu dapat di-zoom in/out sesuai kebutuhan.
             </p>
           )}
           {error && <p className="text-xs text-red-600">{error}</p>}
