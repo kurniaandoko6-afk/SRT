@@ -241,33 +241,61 @@ export const TUGAS_TAMBAHAN_OPTIONS = [
   'Lainnya',
 ] as const;
 
+export const JENJANG_WAKASEK_OPTIONS: Jenjang[] = ['SRD', 'SRMP', 'SRMA'];
+
 export const WAKASEK_BIDANG_OPTIONS = [
   'Kurikulum',
   'Kesiswaan',
   'Hubungan Masyarakat',
   'Sarana dan Prasarana',
-  'Lainnya',
 ] as const;
 
 export const LAB_JENIS_OPTIONS = [
   'IPA',
-  'Kimia',
   'Fisika',
   'Biologi',
-  'Komputer / TIK',
+  'Kimia',
+  'Komputer',
   'Bahasa',
-  'IPS',
-  'Lainnya',
 ] as const;
 
+export function parseWakasekDetail(
+  detail?: string,
+  fallbackJenjang?: string
+): { bidang: string; jenjang: Jenjang } {
+  const raw = (detail || '').trim();
+  const parts = raw.split(/\s*-\s*/);
+  let bidang = raw;
+  let jenjang: Jenjang =
+    fallbackJenjang === 'SRD' || fallbackJenjang === 'SRMP' || fallbackJenjang === 'SRMA'
+      ? fallbackJenjang
+      : 'SRMP';
+  if (parts.length >= 2) {
+    const maybeJenjang = parts[parts.length - 1].toUpperCase();
+    if (maybeJenjang === 'SRD' || maybeJenjang === 'SRMP' || maybeJenjang === 'SRMA') {
+      jenjang = maybeJenjang;
+      bidang = parts.slice(0, -1).join(' - ').trim();
+    }
+  }
+  if (!(WAKASEK_BIDANG_OPTIONS as readonly string[]).includes(bidang)) {
+    bidang = 'Kurikulum';
+  }
+  return { bidang, jenjang };
+}
+
 export function formatTugasTambahan(
-  guru: Pick<Guru, 'tugasTambahan' | 'tugasTambahanDetail'>
+  guru: Pick<Guru, 'tugasTambahan' | 'tugasTambahanDetail'> & { jenjang?: string }
 ): string {
   const tugas = (guru.tugasTambahan || '').trim();
   const detail = (guru.tugasTambahanDetail || '').trim();
   if (!tugas || tugas === 'Tidak Ada') return '';
   if (tugas === 'Wakil Kepala Sekolah') {
-    return detail ? `Wakil Kepala Sekolah Bidang ${detail}` : tugas;
+    if (!detail) return tugas;
+    const parsed = parseWakasekDetail(detail, guru.jenjang);
+    const hasExplicitJenjang = /\s*-\s*(SRD|SRMP|SRMA)\s*$/i.test(detail);
+    return hasExplicitJenjang
+      ? `Wakil Kepala Sekolah Bidang ${parsed.bidang} (${parsed.jenjang})`
+      : `Wakil Kepala Sekolah Bidang ${parsed.bidang}`;
   }
   if (tugas === 'Kepala Laboratorium') {
     return detail ? `Kepala Laboratorium ${detail}` : tugas;

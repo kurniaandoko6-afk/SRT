@@ -335,8 +335,9 @@
       'Koordinator Bimbingan Konseling',
       'Lainnya'
     ];
-    var WAKASEK_OPTS = ['Kurikulum', 'Kesiswaan', 'Hubungan Masyarakat', 'Sarana dan Prasarana', 'Lainnya'];
-    var LAB_OPTS = ['IPA', 'Kimia', 'Fisika', 'Biologi', 'Komputer / TIK', 'Bahasa', 'IPS', 'Lainnya'];
+    var WAKASEK_JENJANG_OPTS = ['SRD', 'SRMP', 'SRMA'];
+    var WAKASEK_OPTS = ['Kurikulum', 'Kesiswaan', 'Hubungan Masyarakat', 'Sarana dan Prasarana'];
+    var LAB_OPTS = ['IPA', 'Fisika', 'Biologi', 'Kimia', 'Komputer', 'Bahasa'];
 
     var ROLE_PAGES = {
       'Admin': ['beranda', 'live-sekolah', 'live-presensi', 'live-asrama', 'pengingat', 'presensi-qr', 'kelas', 'mapel-jadwal', 'siswa', 'guru', 'wali-asuh', 'wali-asrama', 'tendik', 'akun'],
@@ -400,11 +401,27 @@
       return '<div class="avatar">' + esc(initials(p.nama)) + '</div>';
     }
 
+    function parseWakasekDetail(detail, fallbackJenjang) {
+      var raw = String(detail || '').trim();
+      var m = raw.match(/^(.*?)\s*-\s*(SRD|SRMP|SRMA)$/i);
+      if (m) {
+        return { bidang: m[1].trim(), jenjang: m[2].toUpperCase() };
+      }
+      var fb = String(fallbackJenjang || '').toUpperCase();
+      var validFb = WAKASEK_JENJANG_OPTS.indexOf(fb) >= 0 ? fb : '';
+      return { bidang: raw, jenjang: validFb };
+    }
+
     function formatTugas(g) {
       var t = String(g.tugasTambahan || '').trim();
       var d = String(g.tugasTambahanDetail || '').trim();
       if (!t || t === 'Tidak Ada') return '';
-      if (t === 'Wakil Kepala Sekolah') return d ? 'Wakil Kepala Sekolah Bidang ' + d : t;
+      if (t === 'Wakil Kepala Sekolah') {
+        var parsed = parseWakasekDetail(d, g.jenjang);
+        if (parsed.bidang && parsed.jenjang) return 'Wakil Kepala Sekolah Bidang ' + parsed.bidang + ' (' + parsed.jenjang + ')';
+        if (parsed.bidang) return 'Wakil Kepala Sekolah Bidang ' + parsed.bidang;
+        return t;
+      }
       if (t === 'Kepala Laboratorium') return d ? 'Kepala Laboratorium ' + d : t;
       if (t === 'Lainnya') return d || 'Tugas Tambahan Lainnya';
       return d ? t + ' (' + d + ')' : t;
@@ -1128,9 +1145,14 @@
       if (key === 'guru') {
         var curTugas = (cur && cur.tugasTambahan) || 'Tidak Ada';
         var curDetail = (cur && cur.tugasTambahanDetail) || '';
+        var parsedW = parseWakasekDetail(curDetail, cur ? cur.jenjang : 'SRMP');
+        var curBidang = WAKASEK_OPTS.indexOf(parsedW.bidang) >= 0 ? parsedW.bidang : WAKASEK_OPTS[0];
+        var curWakJen = WAKASEK_JENJANG_OPTS.indexOf(parsedW.jenjang) >= 0 ? parsedW.jenjang : 'SRMP';
+        var curLab = LAB_OPTS.indexOf(curDetail) >= 0 ? curDetail : LAB_OPTS[0];
         var tOpts = TUGAS_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curTugas === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
-        var wOpts = WAKASEK_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curDetail === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
-        var lOpts = LAB_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curDetail === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
+        var wjOpts = WAKASEK_JENJANG_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curWakJen === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
+        var wOpts = WAKASEK_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curBidang === o ? 'selected' : '') + '>Wakil Kepala Sekolah Bidang ' + esc(o) + '</option>'; }).join('');
+        var lOpts = LAB_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curLab === o ? 'selected' : '') + '>Kepala Laboratorium ' + esc(o) + '</option>'; }).join('');
         specificHtml =
           '<div class="grid-2">' +
             '<div class="field"><label>Jenjang Utama</label><select id="stJen"><option ' + (cur && cur.jenjang === 'SRD' ? 'selected' : '') + '>SRD</option><option ' + (!cur || cur.jenjang === 'SRMP' ? 'selected' : '') + '>SRMP</option><option ' + (cur && cur.jenjang === 'SRMA' ? 'selected' : '') + '>SRMA</option><option ' + (cur && cur.jenjang === 'Semua' ? 'selected' : '') + '>Semua</option></select></div>' +
@@ -1138,10 +1160,11 @@
           '</div>' +
           '<div class="grid-2">' +
             '<div class="field"><label>Tugas Tambahan</label><select id="stTugas" onchange="onTugasChange()">' + tOpts + '</select></div>' +
-            '<div id="stWakasekWrap" class="field ' + (curTugas === 'Wakil Kepala Sekolah' ? '' : 'hidden') + '"><label>Bidang Wakasek</label><select id="stWakasek" onchange="onTugasDetailChange()">' + wOpts + '</select></div>' +
-            '<div id="stLabWrap" class="field ' + (curTugas === 'Kepala Laboratorium' ? '' : 'hidden') + '"><label>Jenis Laboratorium</label><select id="stLab" onchange="onTugasDetailChange()">' + lOpts + '</select></div>' +
+            '<div id="stWakasekJenWrap" class="field ' + (curTugas === 'Wakil Kepala Sekolah' ? '' : 'hidden') + '"><label>Jenjang Wakasek</label><select id="stWakasekJen" onchange="onTugasDetailChange()">' + wjOpts + '</select></div>' +
+            '<div id="stLabWrap" class="field ' + (curTugas === 'Kepala Laboratorium' ? '' : 'hidden') + '"><label>Pilihan Kepala Laboratorium</label><select id="stLab" onchange="onTugasDetailChange()">' + lOpts + '</select></div>' +
           '</div>' +
-          '<div id="stDetailCustomWrap" class="field ' + (curTugas === 'Lainnya' ? '' : 'hidden') + '"><label>Keterangan Tugas Tambahan</label><input id="stDetailCustom" value="' + esc(curDetail) + '" placeholder="Contoh: Kepala Lab Robotika / Koordinator Litbang"/></div>';
+          '<div id="stWakasekWrap" class="field ' + (curTugas === 'Wakil Kepala Sekolah' ? '' : 'hidden') + '"><label id="stWakasekLabel">Pilihan Wakil Kepala Sekolah (' + esc(curWakJen) + ')</label><select id="stWakasek" onchange="onTugasDetailChange()">' + wOpts + '</select></div>' +
+          '<div id="stDetailCustomWrap" class="field ' + (curTugas === 'Lainnya' ? '' : 'hidden') + '"><label>Keterangan Tugas Tambahan</label><input id="stDetailCustom" value="' + esc(curTugas === 'Lainnya' ? curDetail : '') + '" placeholder="Contoh: Kepala Lab Robotika / Koordinator Litbang"/></div>';
       } else if (key === 'wali-asuh') {
         specificHtml = '<div class="grid-2"><div class="field"><label>Jenjang Binaan</label><select id="stJen"><option ' + (cur && cur.jenjangBinaan === 'SRD' ? 'selected' : '') + '>SRD</option><option ' + (!cur || cur.jenjangBinaan === 'SRMP' ? 'selected' : '') + '>SRMP</option><option ' + (cur && cur.jenjangBinaan === 'SRMA' ? 'selected' : '') + '>SRMA</option><option ' + (cur && cur.jenjangBinaan === 'Semua' ? 'selected' : '') + '>Semua</option></select></div><div class="field"><label>Kelompok Asuh</label><input id="stKel" value="' + esc(cur ? cur.kelompokAsuh : '') + '"/></div></div>';
       } else if (key === 'wali-asrama') {
@@ -1204,18 +1227,33 @@
 
     function onTugasChange() {
       var t = document.getElementById('stTugas').value;
-      document.getElementById('stWakasekWrap').classList.toggle('hidden', t !== 'Wakil Kepala Sekolah');
-      document.getElementById('stLabWrap').classList.toggle('hidden', t !== 'Kepala Laboratorium');
-      var showCustom = t === 'Lainnya' ||
-        (t === 'Wakil Kepala Sekolah' && document.getElementById('stWakasek').value === 'Lainnya') ||
-        (t === 'Kepala Laboratorium' && document.getElementById('stLab').value === 'Lainnya');
-      document.getElementById('stDetailCustomWrap').classList.toggle('hidden', !showCustom);
+      var wjWrap = document.getElementById('stWakasekJenWrap');
+      var wWrap = document.getElementById('stWakasekWrap');
+      var lWrap = document.getElementById('stLabWrap');
+      var wjEl = document.getElementById('stWakasekJen');
+      var wLbl = document.getElementById('stWakasekLabel');
+      var isWakasek = t === 'Wakil Kepala Sekolah';
+      if (isWakasek && wjEl && wjWrap && wjWrap.classList.contains('hidden')) {
+        var jenEl = document.getElementById('stJen');
+        if (jenEl && WAKASEK_JENJANG_OPTS.indexOf(jenEl.value) >= 0) {
+          wjEl.value = jenEl.value;
+        }
+      }
+      if (wjWrap) wjWrap.classList.toggle('hidden', !isWakasek);
+      if (wWrap) wWrap.classList.toggle('hidden', !isWakasek);
+      if (lWrap) lWrap.classList.toggle('hidden', t !== 'Kepala Laboratorium');
+      if (wLbl && wjEl) wLbl.textContent = 'Pilihan Wakil Kepala Sekolah (' + wjEl.value + ')';
+      document.getElementById('stDetailCustomWrap').classList.toggle('hidden', t !== 'Lainnya');
       var roleEl = document.getElementById('stAccRole');
       if (roleEl && !document.getElementById('stAccAktif')) {
         roleEl.value = t === 'Kepala Sekolah' ? 'Admin' : 'Guru';
       }
     }
-    function onTugasDetailChange() { onTugasChange(); }
+    function onTugasDetailChange() {
+      var wjEl = document.getElementById('stWakasekJen');
+      var wLbl = document.getElementById('stWakasekLabel');
+      if (wLbl && wjEl) wLbl.textContent = 'Pilihan Wakil Kepala Sekolah (' + wjEl.value + ')';
+    }
     function toggleStaffAccFields() {
       var en = document.getElementById('stAccEnable').checked;
       document.getElementById('stAccFields').classList.toggle('hidden', !en);
@@ -1246,10 +1284,10 @@
         var detail = '';
         if (tugas === 'Wakil Kepala Sekolah') {
           var w = document.getElementById('stWakasek').value;
-          detail = w === 'Lainnya' ? document.getElementById('stDetailCustom').value.trim() : w;
+          var wj = document.getElementById('stWakasekJen').value;
+          detail = w + ' - ' + wj;
         } else if (tugas === 'Kepala Laboratorium') {
-          var l = document.getElementById('stLab').value;
-          detail = l === 'Lainnya' ? document.getElementById('stDetailCustom').value.trim() : l;
+          detail = document.getElementById('stLab').value;
         } else if (tugas === 'Lainnya') {
           detail = document.getElementById('stDetailCustom').value.trim();
         }

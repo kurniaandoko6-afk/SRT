@@ -89,7 +89,7 @@ function setupSheets() {
   // Isi data awal contoh jika tab Siswa masih kosong
   if (readTable_('Guru').length === 0) {
     writeTableObjects_('Guru', [
-      { id: 'gr-1', nip: '198604122011011004', nama: 'Teuku Zulfikar, S.Pd.', jenisKelamin: 'L', jenjang: 'SRMA', mapelUtama: 'Matematika', tugasTambahan: 'Wakil Kepala Sekolah', tugasTambahanDetail: 'Kurikulum', noHp: '081269001122', email: 'zulfikar@srt2lsm.sch.id', alamat: 'Jl. Merdeka Barat, Lhokseumawe', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
+      { id: 'gr-1', nip: '198604122011011004', nama: 'Teuku Zulfikar, S.Pd.', jenisKelamin: 'L', jenjang: 'SRMA', mapelUtama: 'Matematika', tugasTambahan: 'Wakil Kepala Sekolah', tugasTambahanDetail: 'Kurikulum - SRMA', noHp: '081269001122', email: 'zulfikar@srt2lsm.sch.id', alamat: 'Jl. Merdeka Barat, Lhokseumawe', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
       { id: 'gr-2', nip: '198908212014022003', nama: 'Cut Marlina, S.Pd., M.Pd.', jenisKelamin: 'P', jenjang: 'SRMP', mapelUtama: 'Bahasa Indonesia', tugasTambahan: 'Kepala Perpustakaan', tugasTambahanDetail: '', noHp: '081370112233', email: 'marlina@srt2lsm.sch.id', alamat: 'Jl. Darussalam, Banda Sakti', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
       { id: 'gr-3', nip: '199211172020122011', nama: 'Rahmawati, S.Pd.I.', jenisKelamin: 'P', jenjang: 'SRD', mapelUtama: 'Pendidikan Agama & Tematik', tugasTambahan: 'Tidak Ada', tugasTambahanDetail: '', noHp: '082165334455', email: 'rahmawati@srt2lsm.sch.id', alamat: 'Uteun Kot, Muara Dua', photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 },
     ]);

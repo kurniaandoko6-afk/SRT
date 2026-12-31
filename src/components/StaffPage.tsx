@@ -14,12 +14,15 @@ import {
 import { apiFetch, isStaticFallbackMode } from '../api';
 import {
   formatTugasTambahan,
+  JENJANG_WAKASEK_OPTIONS,
   LAB_JENIS_OPTIONS,
+  parseWakasekDetail,
   suggestUsernameFromStaff,
   TUGAS_TAMBAHAN_OPTIONS,
   WAKASEK_BIDANG_OPTIONS,
   type AkunPengguna,
   type Guru,
+  type Jenjang,
   type Kelas,
   type PhotoFraming,
   type Siswa,
@@ -109,6 +112,7 @@ export function StaffPage({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string | number>>({});
   const [detailPreset, setDetailPreset] = useState('');
+  const [wakasekJenjang, setWakasekJenjang] = useState<Jenjang>('SRMP');
   const [detailCustom, setDetailCustom] = useState('');
 
   // Account creation / management state (Admin only)
@@ -155,32 +159,22 @@ export function StaffPage({
     });
   }, [kind, guru, waliAsuh, waliAsrama, tendik, search, tugasFilter]);
 
-  const initDetailFromRecord = (tugas?: string, detail?: string) => {
+  const initDetailFromRecord = (tugas?: string, detail?: string, guruJenjang?: string) => {
     const d = (detail || '').trim();
     if (tugas === 'Wakil Kepala Sekolah') {
-      if (d && (WAKASEK_BIDANG_OPTIONS as readonly string[]).includes(d) && d !== 'Lainnya') {
-        setDetailPreset(d);
-        setDetailCustom('');
-      } else if (d) {
-        setDetailPreset('Lainnya');
-        setDetailCustom(d);
-      } else {
-        setDetailPreset('Kurikulum');
-        setDetailCustom('');
-      }
+      const parsed = parseWakasekDetail(d, guruJenjang);
+      setDetailPreset(parsed.bidang);
+      setWakasekJenjang(parsed.jenjang);
+      setDetailCustom('');
       return;
     }
     if (tugas === 'Kepala Laboratorium') {
-      if (d && (LAB_JENIS_OPTIONS as readonly string[]).includes(d) && d !== 'Lainnya') {
+      if (d && (LAB_JENIS_OPTIONS as readonly string[]).includes(d)) {
         setDetailPreset(d);
-        setDetailCustom('');
-      } else if (d) {
-        setDetailPreset('Lainnya');
-        setDetailCustom(d);
       } else {
         setDetailPreset('IPA');
-        setDetailCustom('');
       }
+      setDetailCustom('');
       return;
     }
     setDetailPreset('');
@@ -224,6 +218,7 @@ export function StaffPage({
         : { nipId: '', jabatan: '', unitKerja: '' }),
     });
     setDetailPreset('');
+    setWakasekJenjang('SRMP');
     setDetailCustom('');
     resetAccountState(defaultRoleForKind(kind, 'Tidak Ada'));
     setModalOpen(true);
@@ -244,7 +239,7 @@ export function StaffPage({
       photoOffsetY: rec.photoOffsetY || 0,
       ...(kind === 'guru' ? { tugasTambahan: tugas, tugasTambahanDetail: detail } : {}),
     });
-    if (kind === 'guru') initDetailFromRecord(tugas, detail);
+    if (kind === 'guru') initDetailFromRecord(tugas, detail, String(rec.jenjang || 'SRMP'));
     resetAccountState(defaultRoleForKind(kind, tugas), akunByRefId.get(id));
     setModalOpen(true);
   };
@@ -253,6 +248,10 @@ export function StaffPage({
     setForm((prev) => ({ ...prev, tugasTambahan: nextTugas }));
     if (nextTugas === 'Wakil Kepala Sekolah') {
       setDetailPreset('Kurikulum');
+      const curJen = String(form.jenjang || 'SRMP');
+      setWakasekJenjang(
+        curJen === 'SRD' || curJen === 'SRMP' || curJen === 'SRMA' ? curJen : 'SRMP'
+      );
       setDetailCustom('');
     } else if (nextTugas === 'Kepala Laboratorium') {
       setDetailPreset('IPA');
@@ -269,11 +268,11 @@ export function StaffPage({
   const resolveTugasDetail = (): string => {
     const tugas = String(form.tugasTambahan || 'Tidak Ada');
     if (tugas === 'Tidak Ada') return '';
-    if (tugas === 'Wakil Kepala Sekolah' || tugas === 'Kepala Laboratorium') {
-      return detailPreset === 'Lainnya' ? detailCustom.trim() : detailPreset;
+    if (tugas === 'Wakil Kepala Sekolah') {
+      return `${detailPreset || 'Kurikulum'} - ${wakasekJenjang}`;
     }
-    if (tugas === 'Lainnya') {
-      return detailCustom.trim();
+    if (tugas === 'Kepala Laboratorium') {
+      return detailPreset || 'IPA';
     }
     return detailCustom.trim();
   };
@@ -719,7 +718,7 @@ export function StaffPage({
                 </div>
 
                 {/* Tugas Tambahan Section */}
-                <div className={currentTugas === 'Wakil Kepala Sekolah' || currentTugas === 'Kepala Laboratorium' ? '' : 'sm:col-span-2'}>
+                <div className={currentTugas === 'Kepala Laboratorium' ? '' : 'sm:col-span-2'}>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Tugas Tambahan
                   </label>
@@ -737,28 +736,46 @@ export function StaffPage({
                 </div>
 
                 {currentTugas === 'Wakil Kepala Sekolah' && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Bidang Wakil Kepala Sekolah
-                    </label>
-                    <select
-                      value={detailPreset || 'Kurikulum'}
-                      onChange={(e) => setDetailPreset(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                    >
-                      {WAKASEK_BIDANG_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Jenjang Wakasek
+                      </label>
+                      <select
+                        value={wakasekJenjang}
+                        onChange={(e) => setWakasekJenjang(e.target.value as Jenjang)}
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                      >
+                        {JENJANG_WAKASEK_OPTIONS.map((j) => (
+                          <option key={j} value={j}>
+                            {j}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">
+                        Pilihan Wakil Kepala Sekolah ({wakasekJenjang})
+                      </label>
+                      <select
+                        value={detailPreset || 'Kurikulum'}
+                        onChange={(e) => setDetailPreset(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                      >
+                        {WAKASEK_BIDANG_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            Wakil Kepala Sekolah Bidang {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
                 )}
 
                 {currentTugas === 'Kepala Laboratorium' && (
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Jenis Laboratorium
+                      Pilihan Kepala Laboratorium
                     </label>
                     <select
                       value={detailPreset || 'IPA'}
@@ -767,29 +784,23 @@ export function StaffPage({
                     >
                       {LAB_JENIS_OPTIONS.map((opt) => (
                         <option key={opt} value={opt}>
-                          {opt}
+                          Kepala Laboratorium {opt}
                         </option>
                       ))}
                     </select>
                   </div>
                 )}
 
-                {(currentTugas === 'Lainnya' ||
-                  ((currentTugas === 'Wakil Kepala Sekolah' || currentTugas === 'Kepala Laboratorium') &&
-                    detailPreset === 'Lainnya')) && (
+                {currentTugas === 'Lainnya' && (
                   <div className="sm:col-span-2">
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      {currentTugas === 'Wakil Kepala Sekolah'
-                        ? 'Sebutkan Bidang Wakasek Lainnya'
-                        : currentTugas === 'Kepala Laboratorium'
-                        ? 'Sebutkan Jenis Laboratorium Lainnya'
-                        : 'Keterangan Tugas Tambahan'}
+                      Keterangan Tugas Tambahan
                     </label>
                     <input
                       type="text"
                       value={detailCustom}
                       onChange={(e) => setDetailCustom(e.target.value)}
-                      placeholder="Contoh: Kepala Lab Robotika / Koordinator Litbang"
+                      placeholder="Contoh: Koordinator Litbang / Pembina Pramuka"
                       className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                     />
                   </div>
