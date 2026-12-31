@@ -56,26 +56,33 @@
       font-weight: 800; color: var(--navy); font-size: 16px;
       margin-bottom: 16px;
     }
-    .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
     .field input, .field select, .field textarea {
-      width: 100%; padding: 10px 12px; font-size: 13px;
+      width: 100%; padding: 9px 11px; font-size: 13px;
       border: 1px solid #CBD5E1; border-radius: 10px;
       background: #fff; font-family: inherit; color: var(--text);
     }
     .field input:focus, .field select:focus, .field textarea:focus {
       outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(11,37,69,0.12);
     }
+    .pwd-wrap { position: relative; }
+    .pwd-wrap input { padding-right: 68px; }
+    .pwd-toggle {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; color: #475569; font-size: 11px;
+      font-weight: 600; cursor: pointer; padding: 4px 6px; font-family: inherit;
+    }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 9px 16px; font-size: 12.5px; font-weight: 600;
-      border-radius: 10px; border: 1px solid transparent;
+      padding: 8px 14px; font-size: 12.5px; font-weight: 600;
+      border-radius: 9px; border: 1px solid transparent;
       cursor: pointer; transition: opacity .15s, background .15s; font-family: inherit;
     }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--navy); color: #fff; }
     .btn-primary:hover { background: #133A6A; }
-    .btn-gold { background: var(--gold-soft); color: var(--navy-deep); }
     .btn-outline { background: #fff; color: #334155; border-color: #CBD5E1; }
     .btn-outline:hover { background: #F8FAFC; }
     .btn-danger { background: #FEF2F2; color: var(--red); border-color: #FECACA; }
@@ -85,7 +92,6 @@
       padding: 10px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px;
       border: 1px solid #FECACA; background: #FEF2F2; color: var(--red);
     }
-    .alert-ok { border-color: #A7F3D0; background: #ECFDF5; color: var(--emerald); }
 
     /* Shell */
     .app-shell { display: flex; min-height: 100vh; }
@@ -129,7 +135,7 @@
     .hero h1 { font-size: 24px; margin-bottom: 6px; }
     .hero p.sub { font-size: 13px; color: rgba(255,255,255,0.8); }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .card {
       background: #fff; border: 1px solid var(--border); border-radius: 14px;
       padding: 18px; box-shadow: 0 1px 3px rgba(11,37,69,0.04);
@@ -138,7 +144,7 @@
     .stat-label { font-size: 12px; color: var(--muted); }
     .stat-val { font-size: 26px; font-weight: 700; color: var(--navy); margin-top: 6px; font-family: 'Plus Jakarta Sans', sans-serif; }
     .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
     .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
     .filters input, .filters select {
       padding: 7px 10px; font-size: 12.5px; border: 1px solid #CBD5E1; border-radius: 8px; background: #fff;
@@ -156,13 +162,43 @@
     .txt-ok { color: var(--emerald); font-weight: 600; }
     .txt-err { color: var(--red); font-weight: 600; }
     .txt-warn { color: var(--amber); font-weight: 600; }
+
+    /* Uncropped aspect-preserving photo frames */
     .avatar {
-      width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
+      width: 42px; height: 42px; border-radius: 10px; overflow: hidden;
       background: #E6F2EE; color: var(--emerald); font-weight: 700; font-size: 12px;
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
       border: 1px solid var(--border);
     }
-    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar.has-img { background: #fff; }
+    .avatar img { width: 100%; height: 100%; object-fit: contain; transform-origin: center center; pointer-events: none; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; margin-top: 3px;
+    }
+    .badge-navy { background: var(--navy); color: var(--gold-soft); }
+    .badge-gold { background: rgba(201,154,46,0.14); color: var(--navy); border: 1px solid rgba(201,154,46,0.35); }
+    .badge-slate { background: #F1F5F9; color: #334155; }
+
+    /* Photo Zoom Editor Box */
+    .photo-box {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      background: #F8FAFC; display: flex; gap: 14px; align-items: center; margin-bottom: 14px;
+    }
+    .photo-preview {
+      width: 116px; height: 116px; border-radius: 12px; overflow: hidden;
+      border: 1px solid #CBD5E1; background: #fff; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--emerald); font-weight: 700; font-size: 20px; cursor: grab; user-select: none; touch-action: none;
+    }
+    .photo-preview img { width: 100%; height: 100%; object-fit: contain; transform-origin: center center; pointer-events: none; }
+
+    /* Account Panel inside Staff Modal */
+    .acc-panel {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      background: #F8FAFC; margin-top: 12px;
+    }
+    .acc-panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 
     /* Modal */
     .modal-bg {
@@ -170,11 +206,11 @@
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .modal-box {
-      background: #fff; border-radius: 16px; width: 100%; max-width: 580px;
+      background: #fff; border-radius: 16px; width: 100%; max-width: 620px;
       max-height: 90vh; overflow-y: auto; padding: 22px;
       box-shadow: 0 24px 50px rgba(0,0,0,0.25);
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
     .toast {
       position: fixed; bottom: 20px; right: 20px; z-index: 60;
@@ -183,13 +219,11 @@
     }
     .toast-ok { background: #ECFDF5; color: var(--emerald); border: 1px solid #A7F3D0; }
     .toast-err { background: #FEF2F2; color: var(--red); border: 1px solid #FECACA; }
-    .tabs { display: inline-flex; gap: 4px; background: #E2E8F0; padding: 4px; border-radius: 10px; margin-bottom: 14px; }
-    .tab-btn { border: none; background: transparent; padding: 6px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer; font-family: inherit; }
-    .tab-btn.active { background: #fff; color: var(--navy); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 
     @media (max-width: 900px) {
       .grid-4 { grid-template-columns: repeat(2, 1fr); }
       .grid-2 { grid-template-columns: 1fr; }
+      .photo-box { flex-direction: column; align-items: flex-start; }
       .sidebar { position: fixed; left: -270px; z-index: 40; transition: left .2s ease; }
       .sidebar.open { left: 0; }
       .menu-toggle { display: inline-block; }
@@ -217,7 +251,10 @@
         </div>
         <div class="field">
           <label>Password</label>
-          <input type="password" id="authPass" required autocomplete="current-password" placeholder="Masukkan password" />
+          <div class="pwd-wrap">
+            <input type="password" id="authPass" required autocomplete="current-password" placeholder="Masukkan password" />
+            <button type="button" class="pwd-toggle" onclick="togglePwdVis('authPass', this)">Lihat</button>
+          </div>
         </div>
         <div id="setupConfirmWrap" class="hidden">
           <div class="field">
@@ -270,7 +307,7 @@
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="modal-head">
         <h3 id="modalTitle" style="font-size:16px;color:#0B2545;">Form</h3>
-        <button type="button" class="btn btn-outline" style="padding:4px 10px;" onclick="closeModal()">Tutup</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Tutup</button>
       </div>
       <div id="modalBody"></div>
     </div>
@@ -283,6 +320,24 @@
     var NEEDS_SETUP = false;
     var DATA = null;
     var ACTIVE_PAGE = 'beranda';
+    var PHOTO_STATE = { photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 };
+    var DRAG_STATE = null;
+
+    var TUGAS_OPTS = [
+      'Tidak Ada',
+      'Kepala Sekolah',
+      'Wakil Kepala Sekolah',
+      'Kepala Laboratorium',
+      'Kepala Perpustakaan',
+      'Kepala Bengkel / Unit Produksi',
+      'Pembina OSIS / Ekstrakurikuler',
+      'Koordinator P5 / Proyek',
+      'Koordinator Bimbingan Konseling',
+      'Lainnya'
+    ];
+    var WAKASEK_OPTS = ['Kurikulum', 'Kesiswaan', 'Hubungan Masyarakat', 'Sarana dan Prasarana', 'Lainnya'];
+    var LAB_OPTS = ['IPA', 'Kimia', 'Fisika', 'Biologi', 'Komputer / TIK', 'Bahasa', 'IPS', 'Lainnya'];
+
     var ROLE_PAGES = {
       'Admin': ['beranda', 'live-sekolah', 'live-presensi', 'live-asrama', 'pengingat', 'presensi-qr', 'kelas', 'mapel-jadwal', 'siswa', 'guru', 'wali-asuh', 'wali-asrama', 'tendik', 'akun'],
       'Guru': ['beranda', 'presensi-qr', 'live-sekolah', 'live-presensi', 'siswa', 'kelas', 'mapel-jadwal'],
@@ -300,7 +355,7 @@
       { key: 'kelas', label: 'Kelas', group: 'Akademik' },
       { key: 'mapel-jadwal', label: 'Mapel & Jadwal', group: 'Akademik' },
       { key: 'siswa', label: 'Data Siswa', group: 'Basis Data' },
-      { key: 'guru', label: 'Data Guru', group: 'Basis Data' },
+      { key: 'guru', label: 'Data Guru & Pimpinan', group: 'Basis Data' },
       { key: 'wali-asuh', label: 'Data Wali Asuh', group: 'Basis Data' },
       { key: 'wali-asrama', label: 'Data Wali Asrama', group: 'Basis Data' },
       { key: 'tendik', label: 'Data Tendik', group: 'Basis Data' },
@@ -340,9 +395,33 @@
         var z = Number(p.photoZoom || 1);
         var ox = Number(p.photoOffsetX || 0);
         var oy = Number(p.photoOffsetY || 0);
-        return '<div class="avatar"><img src="' + esc(src) + '" style="transform:translate(' + ox + '%,' + oy + '%) scale(' + z + ')" /></div>';
+        return '<div class="avatar has-img"><img src="' + esc(src) + '" style="transform:translate(' + ox + '%,' + oy + '%) scale(' + z + ')" /></div>';
       }
       return '<div class="avatar">' + esc(initials(p.nama)) + '</div>';
+    }
+
+    function formatTugas(g) {
+      var t = String(g.tugasTambahan || '').trim();
+      var d = String(g.tugasTambahanDetail || '').trim();
+      if (!t || t === 'Tidak Ada') return '';
+      if (t === 'Wakil Kepala Sekolah') return d ? 'Wakil Kepala Sekolah Bidang ' + d : t;
+      if (t === 'Kepala Laboratorium') return d ? 'Kepala Laboratorium ' + d : t;
+      if (t === 'Lainnya') return d || 'Tugas Tambahan Lainnya';
+      return d ? t + ' (' + d + ')' : t;
+    }
+
+    function suggestUsername(nama) {
+      var cleaned = String(nama || '').toLowerCase()
+        .replace(/\b(dr|drs|dra|h|hj|ir|ns|ustadz|ustadzah|bapak|ibu|s\.pd\.i?|m\.pd|s\.si|s\.kom|s\.kep|a\.md|s\.ag|s\.e|m\.si)\b\.?/gi, ' ')
+        .replace(/[^a-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+      return (cleaned.length >= 2 ? cleaned[0] + '.' + cleaned[1] : (cleaned[0] || 'pengguna')).slice(0, 24);
+    }
+
+    function togglePwdVis(id, btn) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === 'password') { el.type = 'text'; btn.textContent = 'Tutup'; }
+      else { el.type = 'password'; btn.textContent = 'Lihat'; }
     }
 
     function daysDiff(targetIso) {
@@ -357,7 +436,7 @@
       var el = document.getElementById('toast');
       el.textContent = text;
       el.className = 'toast ' + (isErr ? 'toast-err' : 'toast-ok');
-      setTimeout(function () { el.className = 'toast hidden'; }, 3200);
+      setTimeout(function () { el.className = 'toast hidden'; }, 3400);
     }
 
     function openModal(title, html) {
@@ -383,6 +462,121 @@
         runner[fn].apply(runner, args);
       });
     }
+
+    // ── UNCROPPED PHOTO ZOOM EDITOR (object-contain, 0.5x–3x) ─────────
+    function photoEditorHtml(labelName) {
+      return '<div class="photo-box">' +
+        '<div id="pePreview" class="photo-preview" onpointerdown="peDragStart(event)" onpointermove="peDragMove(event)" onpointerup="peDragEnd()" onpointercancel="peDragEnd()">' +
+          esc(initials(labelName || 'SRT')) +
+        '</div>' +
+        '<div style="flex:1;width:100%;">' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+            '<input type="file" id="peFile" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="peFileChange(event)"/>' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById(\'peFile\').click()">Unggah / Ganti Foto</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="peReset()">Ukuran Asli</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" onclick="peClear()">Hapus</button>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:4px;">' +
+            '<span>Seret foto untuk menggeser posisi</span>' +
+            '<span id="peZoomLbl" class="mono">100% (1.00×)</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="peSetZoom(PHOTO_STATE.photoZoom - 0.1)">−</button>' +
+            '<input id="peRange" type="range" min="0.5" max="3" step="0.05" value="1" style="flex:1;" oninput="peSetZoom(Number(this.value))"/>' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="peSetZoom(PHOTO_STATE.photoZoom + 0.1)">+</button>' +
+          '</div>' +
+          '<p style="font-size:10.5px;color:#64748B;margin-top:5px;">Rasio asli foto dijaga utuh tanpa terpotong saat diunggah maupun di-zoom.</p>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function peRender() {
+      var prev = document.getElementById('pePreview');
+      var lbl = document.getElementById('peZoomLbl');
+      var rng = document.getElementById('peRange');
+      if (!prev) return;
+      if (PHOTO_STATE.photoUrl && PHOTO_STATE.photoUrl.indexOf('data:image/') === 0) {
+        prev.style.background = '#fff';
+        prev.innerHTML = '<img src="' + esc(PHOTO_STATE.photoUrl) + '" style="transform:translate(' + PHOTO_STATE.photoOffsetX + '%,' + PHOTO_STATE.photoOffsetY + '%) scale(' + PHOTO_STATE.photoZoom + ')" />';
+      } else {
+        prev.style.background = '#E6F2EE';
+        prev.textContent = 'FOTO';
+      }
+      if (lbl) lbl.textContent = Math.round(PHOTO_STATE.photoZoom * 100) + '% (' + PHOTO_STATE.photoZoom.toFixed(2) + '×)';
+      if (rng) rng.value = PHOTO_STATE.photoZoom;
+    }
+
+    function peSetZoom(v) {
+      PHOTO_STATE.photoZoom = Math.round(Math.max(0.5, Math.min(3, v)) * 100) / 100;
+      peRender();
+    }
+
+    function peReset() {
+      PHOTO_STATE.photoZoom = 1; PHOTO_STATE.photoOffsetX = 0; PHOTO_STATE.photoOffsetY = 0;
+      peRender();
+    }
+
+    function peClear() {
+      PHOTO_STATE = { photoUrl: '', photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 };
+      peRender();
+    }
+
+    function peFileChange(e) {
+      var f = e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var maxSide = 720, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var ctx = cv.getContext('2d');
+          var out = '';
+          if (f.type === 'image/png') {
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            out = cv.toDataURL('image/png');
+            if (out.length > 250000) {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              out = cv.toDataURL('image/jpeg', 0.88);
+            }
+          } else {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            out = cv.toDataURL('image/jpeg', 0.88);
+          }
+          PHOTO_STATE = { photoUrl: out, photoZoom: 1, photoOffsetX: 0, photoOffsetY: 0 };
+          peRender();
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    }
+
+    function peDragStart(e) {
+      if (!PHOTO_STATE.photoUrl) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      DRAG_STATE = { x: e.clientX, y: e.clientY, ox: PHOTO_STATE.photoOffsetX, oy: PHOTO_STATE.photoOffsetY };
+    }
+    function peDragMove(e) {
+      if (!DRAG_STATE) return;
+      var rect = e.currentTarget.getBoundingClientRect();
+      var dx = ((e.clientX - DRAG_STATE.x) / (rect.width || 116)) * 100;
+      var dy = ((e.clientY - DRAG_STATE.y) / (rect.height || 116)) * 100;
+      PHOTO_STATE.photoOffsetX = Math.round(Math.max(-50, Math.min(50, DRAG_STATE.ox + dx)) * 10) / 10;
+      PHOTO_STATE.photoOffsetY = Math.round(Math.max(-50, Math.min(50, DRAG_STATE.oy + dy)) * 10) / 10;
+      peRender();
+    }
+    function peDragEnd() { DRAG_STATE = null; }
 
     // ── BOOT AUTH ─────────────────────────────────────────────────────
     window.addEventListener('DOMContentLoaded', function () {
@@ -556,7 +750,7 @@
         '</div>';
     }
 
-    // ── LIVE PRESENSI (Strict: Tabel Jadwal + Sudah/Belum Scan Barcode) ─
+    // ── LIVE PRESENSI ─────────────────────────────────────────────────
     function renderLivePresensi(vp) {
       var kMap = mapById(DATA.kelas), mMap = mapById(DATA.mapel), gMap = mapById(DATA.guru);
       var scanned = {};
@@ -590,7 +784,7 @@
           '<td>' + (sc ? '<span class="txt-ok">Mengikuti Pembelajaran (' + esc(sc.status) + ')</span>' : '<span style="color:#64748B;">Belum scan barcode hari ini</span>') + '</td>' +
           '<td class="mono">' + (sc ? esc(sc.waktuScan) : '-') + '</td></tr>';
       }).join('');
-      vp.innerHTML = '<div class="toolbar"><div><h2 style="font-size:20px;color:#0B2545;">Live Update Siswa di Sekolah</h2></div></div><div class="card-table"><div class="table-wrap"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Status</th><th>Waktu Scan</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+      vp.innerHTML = '<div class="toolbar"><h2 style="font-size:20px;color:#0B2545;">Live Update Siswa di Sekolah</h2></div><div class="card-table"><div class="table-wrap"><table><thead><tr><th>Siswa</th><th>Kelas</th><th>Status</th><th>Waktu Scan</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
     }
 
     // ── PRESENSI QR ───────────────────────────────────────────────────
@@ -599,11 +793,10 @@
       var opts = DATA.jadwal.map(function (j) {
         return '<option value="' + esc(j.id) + '">' + esc(j.hari + ' ' + j.waktuMulai + ' · ' + ((kMap[j.kelasId] || {}).namaKelas || '') + ' · ' + ((mMap[j.mapelId] || {}).namaMapel || '')) + '</option>';
       }).join('');
-      var firstJd = DATA.jadwal[0] ? DATA.jadwal[0].id : '';
       var studentBtns = DATA.siswa.map(function (s) {
         return '<tr><td><b>' + esc(s.nama) + '</b><br/><span class="mono" style="font-size:11px;color:#64748B;">' + esc(s.qrCode) + '</span></td>' +
           '<td>' + esc((kMap[s.kelasId] || {}).namaKelas || '-') + '</td>' +
-          '<td><button type="button" class="btn btn-primary" onclick="doScan(\'' + esc(s.qrCode) + '\')">Scan Hadir</button></td></tr>';
+          '<td><button type="button" class="btn btn-primary btn-sm" onclick="doScan(\'' + esc(s.qrCode) + '\')">Scan Hadir</button></td></tr>';
       }).join('');
       vp.innerHTML =
         '<h2 style="font-size:20px;color:#0B2545;margin-bottom:12px;">Presensi Siswa (Kode QR)</h2>' +
@@ -646,7 +839,7 @@
           '<td>' + info + '</td>' +
           '<td>' + link + '</td>' +
           '<td style="white-space:nowrap;">' +
-            (canEdit && active ? '<button type="button" class="btn btn-emerald" onclick="markBack(\'' + esc(active.id) + '\')">Kembali</button> ' : '') +
+            (canEdit && active ? '<button type="button" class="btn btn-emerald btn-sm" onclick="markBack(\'' + esc(active.id) + '\')">Kembali</button> ' : '') +
             (wa ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(wa) + '">WA Ortu</a>' : '') +
           '</td></tr>';
       }).join('');
@@ -654,7 +847,7 @@
       var haidRows = DATA.dataHaid.map(function (h) {
         var sw = DATA.siswa.find(function (s) { return s.id === h.siswaId; });
         return '<tr><td><b>' + esc(sw ? sw.nama : '-') + '</b></td><td class="mono">' + esc(h.tanggalMulai) + '</td><td>' + esc(h.status) + '</td><td>' + esc(h.catatan || '-') + '</td>' +
-          '<td>' + (canEdit && h.status === 'Sedang Haid' ? '<button type="button" class="btn btn-outline" onclick="endHaid(\'' + esc(h.id) + '\')">Selesai</button>' : '-') + '</td></tr>';
+          '<td>' + (canEdit && h.status === 'Sedang Haid' ? '<button type="button" class="btn btn-outline btn-sm" onclick="endHaid(\'' + esc(h.id) + '\')">Selesai</button>' : '-') + '</td></tr>';
       }).join('');
 
       vp.innerHTML =
@@ -682,21 +875,18 @@
           '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" id="saBtn" class="btn btn-primary">Simpan & Upload</button></div>' +
         '</form>');
     }
-
     function toggleAsramaFields() {
       var st = document.getElementById('saStatus').value;
       var needLetter = st === 'Pulang' || st === 'Sakit (Pulang ke Rumah)';
       document.getElementById('saLetterWrap').classList.toggle('hidden', !needLetter);
       document.getElementById('saTLWrap').classList.toggle('hidden', st !== 'Sakit di Asrama');
     }
-
     function submitAsrama(e) {
       e.preventDefault();
       var st = document.getElementById('saStatus').value;
       var needLetter = st === 'Pulang' || st === 'Sakit (Pulang ke Rumah)';
       var btn = document.getElementById('saBtn');
       btn.disabled = true;
-
       var payload = {
         siswaId: document.getElementById('saSiswa').value,
         status: st,
@@ -706,46 +896,27 @@
         tindakLanjutWali: document.getElementById('saTL').value,
         catatan: document.getElementById('saNote').value
       };
-
       function finalize() {
         runGas('saveStatusAsrama', TOKEN, payload).then(function () {
-          closeModal();
-          showToast('Status asrama disimpan & disinkronkan.');
-          return refreshData();
-        }).catch(function (err) {
-          showToast(err.message, true);
-          btn.disabled = false;
-        });
+          closeModal(); showToast('Status asrama disimpan & disinkronkan.'); return refreshData();
+        }).catch(function (err) { showToast(err.message, true); btn.disabled = false; });
       }
-
       if (needLetter) {
         var f = document.getElementById('saFile').files[0];
         if (!f) { showToast('Wajib mengunggah surat izin / surat dokter.', true); btn.disabled = false; return; }
         var reader = new FileReader();
         reader.onload = function () {
           runGas('uploadSuratDrive', TOKEN, f.name, String(reader.result)).then(function (up) {
-            payload.suratFileId = up.fileId;
-            payload.suratFileUrl = up.fileUrl;
-            payload.suratNamaFile = up.filename;
-            finalize();
-          }).catch(function (err) {
-            showToast(err.message, true);
-            btn.disabled = false;
-          });
+            payload.suratFileId = up.fileId; payload.suratFileUrl = up.fileUrl; payload.suratNamaFile = up.filename; finalize();
+          }).catch(function (err) { showToast(err.message, true); btn.disabled = false; });
         };
         reader.readAsDataURL(f);
-      } else {
-        finalize();
-      }
+      } else { finalize(); }
     }
-
     function markBack(id) {
-      runGas('markStudentReturned', TOKEN, id).then(function () {
-        showToast('Siswa ditandai sudah kembali ke asrama.');
-        return refreshData();
-      }).catch(function (err) { showToast(err.message, true); });
+      runGas('markStudentReturned', TOKEN, id).then(function () { showToast('Siswa ditandai sudah kembali.'); return refreshData(); })
+        .catch(function (err) { showToast(err.message, true); });
     }
-
     function openHaidModal() {
       var opts = DATA.siswa.filter(function (s) { return s.jenisKelamin === 'P'; })
         .map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.nama + ' (' + s.kamarAsrama + ')') + '</option>'; }).join('');
@@ -757,7 +928,6 @@
           '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>' +
         '</form>');
     }
-
     function submitHaid(e) {
       e.preventDefault();
       runGas('saveDataHaid', TOKEN, {
@@ -768,7 +938,6 @@
       }).then(function () { closeModal(); showToast('Data haid tersimpan.'); return refreshData(); })
         .catch(function (err) { showToast(err.message, true); });
     }
-
     function endHaid(id) {
       runGas('finishDataHaid', TOKEN, id).then(function () { showToast('Ditandai selesai.'); return refreshData(); })
         .catch(function (err) { showToast(err.message, true); });
@@ -793,7 +962,7 @@
           '<td style="white-space:nowrap;">' +
             (safeUrl(r.suratFileUrl) ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(safeUrl(r.suratFileUrl)) + '">Surat</a> · ' : '') +
             (wa ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(wa) + '">WA Ortu</a> ' : '') +
-            (canEdit && !r.sudahKembali ? '<button type="button" class="btn btn-primary" onclick="markBack(\'' + esc(r.id) + '\')">Tandai Kembali</button>' : '') +
+            (canEdit && !r.sudahKembali ? '<button type="button" class="btn btn-primary btn-sm" onclick="markBack(\'' + esc(r.id) + '\')">Tandai Kembali</button>' : '') +
           '</td></tr>';
       }).join('');
       vp.innerHTML = '<h2 style="font-size:20px;color:#0B2545;margin-bottom:12px;">Pengingat Batas Waktu Siswa</h2>' +
@@ -825,7 +994,7 @@
         '<div class="card-table"><div class="table-wrap"><table><thead><tr><th>Kode</th><th>Mata Pelajaran</th><th>Jenjang & Tingkat</th><th>Alokasi JP</th></tr></thead><tbody>' + mRows + '</tbody></table></div></div>';
     }
 
-    // ── DATA SISWA (with Multi Wali & WA) ─────────────────────────────
+    // ── DATA SISWA ────────────────────────────────────────────────────
     function renderSiswa(vp) {
       var canEdit = ['Admin', 'Tendik'].indexOf(DATA.user.role) !== -1;
       var kMap = mapById(DATA.kelas), waMap = mapById(DATA.waliAsuh), wmMap = mapById(DATA.waliAsrama);
@@ -837,32 +1006,46 @@
           '<td>' + esc((kMap[s.kelasId] || {}).namaKelas || '-') + ' (' + esc(s.jenjang) + ')<br/><span style="font-size:11px;color:#64748B;">' + esc(s.kamarAsrama) + '</span></td>' +
           '<td>' + esc(waNames || '-') + '</td><td>' + esc(wmNames || '-') + '</td>' +
           '<td>' + (wa ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(wa) + '">' + esc(s.noHpOrtu) + '</a>' : '-') + '</td>' +
-          '<td>' + (canEdit ? '<button type="button" class="btn btn-danger" onclick="delRec(\'Siswa\',\'' + esc(s.id) + '\')">Hapus</button>' : '-') + '</td></tr>';
+          '<td style="white-space:nowrap;">' + (canEdit ? '<button type="button" class="btn btn-outline btn-sm" onclick="openSiswaModal(\'' + esc(s.id) + '\')">Edit</button> <button type="button" class="btn btn-danger btn-sm" onclick="delRec(\'Siswa\',\'' + esc(s.id) + '\')">Hapus</button>' : '-') + '</td></tr>';
       }).join('');
       vp.innerHTML = '<div class="toolbar"><h2 style="font-size:20px;color:#0B2545;">Data Siswa</h2>' +
         (canEdit ? '<button type="button" class="btn btn-primary" onclick="openSiswaModal()">+ Tambah Siswa</button>' : '') + '</div>' +
         '<div class="card-table"><div class="table-wrap"><table><thead><tr><th>Siswa</th><th>Kelas & Kamar</th><th>Wali Asuh (Multi)</th><th>Wali Asrama (Multi)</th><th>WA Ortu</th><th>Aksi</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
     }
 
-    function openSiswaModal() {
-      var kOpts = DATA.kelas.map(function (k) { return '<option value="' + esc(k.id) + '">' + esc(k.namaKelas) + '</option>'; }).join('');
-      var waChecks = DATA.waliAsuh.map(function (w) { return '<label style="display:block;font-size:12px;"><input type="checkbox" class="chk-wa" value="' + esc(w.id) + '"/> ' + esc(w.nama) + '</label>'; }).join('');
-      var wmChecks = DATA.waliAsrama.map(function (w) { return '<label style="display:block;font-size:12px;"><input type="checkbox" class="chk-wm" value="' + esc(w.id) + '"/> ' + esc(w.nama) + '</label>'; }).join('');
-      openModal('Tambah Siswa Baru',
-        '<form onsubmit="submitSiswa(event)">' +
-          '<div class="grid-2"><div class="field"><label>NIS *</label><input id="swNis" required/></div><div class="field"><label>NISN</label><input id="swNisn"/></div></div>' +
-          '<div class="field"><label>Nama Lengkap *</label><input id="swNama" required/></div>' +
-          '<div class="grid-2"><div class="field"><label>Jenis Kelamin</label><select id="swJk"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></div>' +
-          '<div class="field"><label>Jenjang</label><select id="swJen"><option>SRD</option><option>SRMP</option><option>SRMA</option></select></div></div>' +
-          '<div class="grid-2"><div class="field"><label>Kelas</label><select id="swKl">' + kOpts + '</select></div><div class="field"><label>Kamar Asrama</label><input id="swKamar"/></div></div>' +
-          '<div class="grid-2"><div class="field"><label>Nama Ortu</label><input id="swOrtu"/></div><div class="field"><label>No. HP Ortu (WhatsApp)</label><input id="swHp"/></div></div>' +
+    function openSiswaModal(editId) {
+      var cur = editId ? DATA.siswa.find(function (s) { return s.id === editId; }) : null;
+      PHOTO_STATE = {
+        photoUrl: (cur && cur.photoUrl) || '',
+        photoZoom: (cur && Number(cur.photoZoom)) || 1,
+        photoOffsetX: (cur && Number(cur.photoOffsetX)) || 0,
+        photoOffsetY: (cur && Number(cur.photoOffsetY)) || 0
+      };
+      var kOpts = DATA.kelas.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (cur && cur.kelasId === k.id ? 'selected' : '') + '>' + esc(k.namaKelas) + '</option>'; }).join('');
+      var waChecks = DATA.waliAsuh.map(function (w) {
+        var chk = cur && (cur.waliAsuhIds || []).indexOf(w.id) !== -1 ? 'checked' : '';
+        return '<label style="display:block;font-size:12px;"><input type="checkbox" class="chk-wa" value="' + esc(w.id) + '" ' + chk + '/> ' + esc(w.nama) + '</label>';
+      }).join('');
+      var wmChecks = DATA.waliAsrama.map(function (w) {
+        var chk = cur && (cur.waliAsramaIds || []).indexOf(w.id) !== -1 ? 'checked' : '';
+        return '<label style="display:block;font-size:12px;"><input type="checkbox" class="chk-wm" value="' + esc(w.id) + '" ' + chk + '/> ' + esc(w.nama) + '</label>';
+      }).join('');
+      openModal(cur ? 'Edit Siswa' : 'Tambah Siswa Baru',
+        '<form onsubmit="submitSiswa(event,\'' + esc(editId || '') + '\')">' +
+          photoEditorHtml(cur ? cur.nama : 'Siswa') +
+          '<div class="grid-2"><div class="field"><label>NIS *</label><input id="swNis" required value="' + esc(cur ? cur.nis : '') + '"/></div><div class="field"><label>NISN</label><input id="swNisn" value="' + esc(cur ? cur.nisn : '') + '"/></div></div>' +
+          '<div class="field"><label>Nama Lengkap *</label><input id="swNama" required value="' + esc(cur ? cur.nama : '') + '"/></div>' +
+          '<div class="grid-2"><div class="field"><label>Jenis Kelamin</label><select id="swJk"><option value="L" ' + (cur && cur.jenisKelamin === 'L' ? 'selected' : '') + '>Laki-laki</option><option value="P" ' + (cur && cur.jenisKelamin === 'P' ? 'selected' : '') + '>Perempuan</option></select></div>' +
+          '<div class="field"><label>Jenjang</label><select id="swJen"><option ' + (cur && cur.jenjang === 'SRD' ? 'selected' : '') + '>SRD</option><option ' + (cur && cur.jenjang === 'SRMP' ? 'selected' : '') + '>SRMP</option><option ' + (cur && cur.jenjang === 'SRMA' ? 'selected' : '') + '>SRMA</option></select></div></div>' +
+          '<div class="grid-2"><div class="field"><label>Kelas</label><select id="swKl">' + kOpts + '</select></div><div class="field"><label>Kamar Asrama</label><input id="swKamar" value="' + esc(cur ? cur.kamarAsrama : '') + '"/></div></div>' +
+          '<div class="grid-2"><div class="field"><label>Nama Ortu</label><input id="swOrtu" value="' + esc(cur ? cur.namaOrtu : '') + '"/></div><div class="field"><label>No. HP Ortu (WhatsApp)</label><input id="swHp" value="' + esc(cur ? cur.noHpOrtu : '') + '"/></div></div>' +
           '<div class="grid-2"><div class="field"><label>Wali Asuh (Multi)</label>' + waChecks + '</div><div class="field"><label>Wali Asrama (Multi)</label>' + wmChecks + '</div></div>' +
-          '<div class="field"><label>Foto Siswa (Opsional — Zoom 1x–3x)</label><input type="file" id="swFoto" accept="image/*"/><input type="range" id="swZoom" min="1" max="3" step="0.1" value="1"/></div>' +
           '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">Simpan</button></div>' +
         '</form>');
+      peRender();
     }
 
-    function submitSiswa(e) {
+    function submitSiswa(e, editId) {
       e.preventDefault();
       var waIds = Array.prototype.map.call(document.querySelectorAll('.chk-wa:checked'), function (c) { return c.value; });
       var wmIds = Array.prototype.map.call(document.querySelectorAll('.chk-wm:checked'), function (c) { return c.value; });
@@ -878,39 +1061,258 @@
         noHpOrtu: document.getElementById('swHp').value,
         waliAsuhIds: waIds,
         waliAsramaIds: wmIds,
-        photoUrl: '',
-        photoZoom: Number(document.getElementById('swZoom').value || 1),
-        photoOffsetX: 0,
-        photoOffsetY: 0
+        photoUrl: PHOTO_STATE.photoUrl,
+        photoZoom: PHOTO_STATE.photoZoom,
+        photoOffsetX: PHOTO_STATE.photoOffsetX,
+        photoOffsetY: PHOTO_STATE.photoOffsetY
       };
-      var f = document.getElementById('swFoto').files[0];
-      function save() {
-        runGas('saveRecord', TOKEN, 'Siswa', obj).then(function () { closeModal(); showToast('Siswa disimpan.'); return refreshData(); })
-          .catch(function (err) { showToast(err.message, true); });
-      }
-      if (f) {
-        var r = new FileReader();
-        r.onload = function () { obj.photoUrl = String(r.result); save(); };
-        r.readAsDataURL(f);
-      } else { save(); }
+      if (editId) obj.id = editId;
+      runGas('saveRecord', TOKEN, 'Siswa', obj).then(function () {
+        closeModal(); showToast('Data siswa disimpan.'); return refreshData();
+      }).catch(function (err) { showToast(err.message, true); });
     }
 
-    // ── STAFF (Guru / Wali Asuh / Wali Asrama / Tendik) ───────────────
+    // ── STAFF CRUD + TUGAS TAMBAHAN + BUAT AKUN LANGSUNG ──────────────
+    var STAFF_META = {
+      'guru': { tab: 'Guru', prop: 'guru', title: 'Data Guru & Pimpinan', addLabel: '+ Tambah Guru / Kepsek', defRole: 'Guru' },
+      'wali-asuh': { tab: 'WaliAsuh', prop: 'waliAsuh', title: 'Data Wali Asuh', addLabel: '+ Tambah Wali Asuh', defRole: 'Wali Asuh' },
+      'wali-asrama': { tab: 'WaliAsrama', prop: 'waliAsrama', title: 'Data Wali Asrama', addLabel: '+ Tambah Wali Asrama', defRole: 'Wali Asrama' },
+      'tendik': { tab: 'Tendik', prop: 'tendik', title: 'Data Tenaga Kependidikan', addLabel: '+ Tambah Tendik', defRole: 'Tendik' }
+    };
+
     function renderStaff(vp, key) {
-      var map = {
-        'guru': { tab: 'Guru', list: DATA.guru, title: 'Data Guru' },
-        'wali-asuh': { tab: 'WaliAsuh', list: DATA.waliAsuh, title: 'Data Wali Asuh' },
-        'wali-asrama': { tab: 'WaliAsrama', list: DATA.waliAsrama, title: 'Data Wali Asrama' },
-        'tendik': { tab: 'Tendik', list: DATA.tendik, title: 'Data Tenaga Kependidikan' }
-      }[key];
-      var rows = map.list.map(function (p) {
+      var meta = STAFF_META[key];
+      var isAdmin = DATA.user.role === 'Admin';
+      var canEdit = isAdmin || DATA.user.role === 'Tendik';
+      var list = DATA[meta.prop] || [];
+      var akByRef = {};
+      (DATA.akun || []).forEach(function (a) { if (a.refId) akByRef[a.refId] = a; });
+
+      var rows = list.map(function (p) {
         var wa = waUrl(p.noHp, 'Assalamualaikum ' + p.nama);
-        return '<tr><td><div style="display:flex;align-items:center;gap:10px;">' + avatarHtml(p) + '<div><b>' + esc(p.nama) + '</b><br/><span class="mono" style="font-size:11px;color:#64748B;">' + esc(p.nip || p.nipId || '-') + '</span></div></div></td>' +
-          '<td>' + esc(p.mapelUtama || p.kelompokAsuh || p.gedungAsrama || p.jabatan || '-') + '</td>' +
-          '<td>' + (wa ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(wa) + '">' + esc(p.noHp) + '</a>' : '-') + '</td></tr>';
+        var tugasStr = key === 'guru' ? formatTugas(p) : '';
+        var badge = tugasStr ? '<br/><span class="badge ' + (p.tugasTambahan === 'Kepala Sekolah' ? 'badge-navy' : 'badge-gold') + '">' + esc(tugasStr) + '</span>' : '';
+        var ak = akByRef[p.id];
+        var akHtml = isAdmin
+          ? (ak ? '<span class="mono" style="font-size:11px;font-weight:600;">' + esc(ak.username) + '</span><br/><span class="' + (ak.aktif ? 'txt-ok' : 'txt-err') + '" style="font-size:10.5px;">' + (ak.aktif ? 'Aktif' : 'Nonaktif') + ' · ' + esc(ak.role) + '</span>' : '<span style="font-size:11px;color:#94A3B8;font-style:italic;">Belum ada akun</span>')
+          : '-';
+        return '<tr>' +
+          '<td><div style="display:flex;align-items:center;gap:10px;">' + avatarHtml(p) + '<div><b>' + esc(p.nama) + '</b><br/><span class="mono" style="font-size:11px;color:#64748B;">' + esc(p.nip || p.nipId || '-') + '</span>' + badge + '</div></div></td>' +
+          '<td>' + esc(p.mapelUtama || p.kelompokAsuh || p.gedungAsrama || p.jabatan || '-') + '<br/><span style="font-size:11px;color:#64748B;">' + esc(p.jenjang || p.jenjangBinaan || p.jenisAsrama || p.unitKerja || '') + '</span></td>' +
+          (isAdmin ? '<td>' + akHtml + '</td>' : '') +
+          '<td>' + (wa ? '<a class="wa-link" target="_blank" rel="noopener noreferrer" href="' + esc(wa) + '">' + esc(p.noHp) + '</a>' : '-') + '</td>' +
+          '<td style="white-space:nowrap;">' + (canEdit ? '<button type="button" class="btn btn-outline btn-sm" onclick="openStaffModal(\'' + key + '\',\'' + esc(p.id) + '\')">Edit</button> <button type="button" class="btn btn-danger btn-sm" onclick="delRec(\'' + meta.tab + '\',\'' + esc(p.id) + '\')">Hapus</button>' : '-') + '</td>' +
+        '</tr>';
       }).join('');
-      vp.innerHTML = '<h2 style="font-size:20px;color:#0B2545;margin-bottom:12px;">' + esc(map.title) + '</h2>' +
-        '<div class="card-table"><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Tugas / Unit</th><th>WhatsApp</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+
+      vp.innerHTML =
+        '<div class="toolbar"><div><h2 style="font-size:20px;color:#0B2545;">' + esc(meta.title) + '</h2>' +
+        '<p style="font-size:12px;color:#64748B;">' + (isAdmin ? 'Admin dapat langsung membuat atau mereset akun login saat menambah/mengedit data personel.' : '') + '</p></div>' +
+        (canEdit ? '<button type="button" class="btn btn-primary" onclick="openStaffModal(\'' + key + '\')">' + esc(meta.addLabel) + '</button>' : '') + '</div>' +
+        '<div class="card-table"><div class="table-wrap"><table><thead><tr><th>Nama & Tugas Tambahan</th><th>Mapel / Unit</th>' + (isAdmin ? '<th>Akun Login</th>' : '') + '<th>WhatsApp</th><th>Aksi</th></tr></thead><tbody>' + (rows || '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">Belum ada data.</td></tr>') + '</tbody></table></div></div>';
+    }
+
+    function openStaffModal(key, editId) {
+      var meta = STAFF_META[key];
+      var isAdmin = DATA.user.role === 'Admin';
+      var cur = editId ? (DATA[meta.prop] || []).find(function (x) { return x.id === editId; }) : null;
+      var linkedAk = editId ? (DATA.akun || []).find(function (a) { return a.refId === editId; }) : null;
+      PHOTO_STATE = {
+        photoUrl: (cur && cur.photoUrl) || '',
+        photoZoom: (cur && Number(cur.photoZoom)) || 1,
+        photoOffsetX: (cur && Number(cur.photoOffsetX)) || 0,
+        photoOffsetY: (cur && Number(cur.photoOffsetY)) || 0
+      };
+
+      var specificHtml = '';
+      if (key === 'guru') {
+        var curTugas = (cur && cur.tugasTambahan) || 'Tidak Ada';
+        var curDetail = (cur && cur.tugasTambahanDetail) || '';
+        var tOpts = TUGAS_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curTugas === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
+        var wOpts = WAKASEK_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curDetail === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
+        var lOpts = LAB_OPTS.map(function (o) { return '<option value="' + esc(o) + '" ' + (curDetail === o ? 'selected' : '') + '>' + esc(o) + '</option>'; }).join('');
+        specificHtml =
+          '<div class="grid-2">' +
+            '<div class="field"><label>Jenjang Utama</label><select id="stJen"><option ' + (cur && cur.jenjang === 'SRD' ? 'selected' : '') + '>SRD</option><option ' + (!cur || cur.jenjang === 'SRMP' ? 'selected' : '') + '>SRMP</option><option ' + (cur && cur.jenjang === 'SRMA' ? 'selected' : '') + '>SRMA</option><option ' + (cur && cur.jenjang === 'Semua' ? 'selected' : '') + '>Semua</option></select></div>' +
+            '<div class="field"><label>Mata Pelajaran Utama</label><input id="stMapel" value="' + esc(cur ? cur.mapelUtama : '') + '"/></div>' +
+          '</div>' +
+          '<div class="grid-2">' +
+            '<div class="field"><label>Tugas Tambahan</label><select id="stTugas" onchange="onTugasChange()">' + tOpts + '</select></div>' +
+            '<div id="stWakasekWrap" class="field ' + (curTugas === 'Wakil Kepala Sekolah' ? '' : 'hidden') + '"><label>Bidang Wakasek</label><select id="stWakasek" onchange="onTugasDetailChange()">' + wOpts + '</select></div>' +
+            '<div id="stLabWrap" class="field ' + (curTugas === 'Kepala Laboratorium' ? '' : 'hidden') + '"><label>Jenis Laboratorium</label><select id="stLab" onchange="onTugasDetailChange()">' + lOpts + '</select></div>' +
+          '</div>' +
+          '<div id="stDetailCustomWrap" class="field ' + (curTugas === 'Lainnya' ? '' : 'hidden') + '"><label>Keterangan Tugas Tambahan</label><input id="stDetailCustom" value="' + esc(curDetail) + '" placeholder="Contoh: Kepala Lab Robotika / Koordinator Litbang"/></div>';
+      } else if (key === 'wali-asuh') {
+        specificHtml = '<div class="grid-2"><div class="field"><label>Jenjang Binaan</label><select id="stJen"><option ' + (cur && cur.jenjangBinaan === 'SRD' ? 'selected' : '') + '>SRD</option><option ' + (!cur || cur.jenjangBinaan === 'SRMP' ? 'selected' : '') + '>SRMP</option><option ' + (cur && cur.jenjangBinaan === 'SRMA' ? 'selected' : '') + '>SRMA</option><option ' + (cur && cur.jenjangBinaan === 'Semua' ? 'selected' : '') + '>Semua</option></select></div><div class="field"><label>Kelompok Asuh</label><input id="stKel" value="' + esc(cur ? cur.kelompokAsuh : '') + '"/></div></div>';
+      } else if (key === 'wali-asrama') {
+        specificHtml = '<div class="grid-2"><div class="field"><label>Jenis Asrama</label><select id="stJenis"><option ' + (!cur || cur.jenisAsrama === 'Putra' ? 'selected' : '') + '>Putra</option><option ' + (cur && cur.jenisAsrama === 'Putri' ? 'selected' : '') + '>Putri</option></select></div><div class="field"><label>Gedung Asrama</label><input id="stGedung" value="' + esc(cur ? cur.gedungAsrama : '') + '"/></div></div>';
+      } else {
+        specificHtml = '<div class="grid-2"><div class="field"><label>Jabatan</label><input id="stJab" value="' + esc(cur ? cur.jabatan : '') + '"/></div><div class="field"><label>Unit Kerja</label><input id="stUnit" value="' + esc(cur ? cur.unitKerja : '') + '"/></div></div>';
+      }
+
+      var accHtml = '';
+      if (isAdmin) {
+        var defRole = linkedAk ? linkedAk.role : meta.defRole;
+        var roleOpts = ['Admin', 'Guru', 'Wali Asuh', 'Wali Asrama', 'Tendik'].map(function (r) {
+          return '<option value="' + r + '" ' + (defRole === r ? 'selected' : '') + '>' + r + '</option>';
+        }).join('');
+        if (linkedAk) {
+          accHtml = '<div class="acc-panel">' +
+            '<div class="acc-panel-head"><strong style="font-size:12px;color:#0B2545;">Akun Login Terhubung</strong></div>' +
+            '<div class="grid-2">' +
+              '<div class="field"><label>Username</label><input value="' + esc(linkedAk.username) + '" readonly class="mono" style="background:#F1F5F9;"/></div>' +
+              '<div class="field"><label>Peran Akses</label><select id="stAccRole">' + roleOpts + '</select></div>' +
+            '</div>' +
+            '<div class="grid-2">' +
+              '<div class="field"><label>Reset Password Baru (Opsional)</label><div class="pwd-wrap"><input type="password" id="stAccPwd" placeholder="Kosongkan jika tidak diubah"/><button type="button" class="pwd-toggle" onclick="togglePwdVis(\'stAccPwd\', this)">Lihat</button></div></div>' +
+              '<div class="field" style="display:flex;align-items:flex-end;"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="stAccAktif" ' + (linkedAk.aktif ? 'checked' : '') + '/> Akun aktif</label></div>' +
+            '</div>' +
+          '</div>';
+        } else {
+          accHtml = '<div class="acc-panel">' +
+            '<div class="acc-panel-head"><strong style="font-size:12px;color:#0B2545;">Buatkan Akun Login Langsung</strong>' +
+            '<label style="font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="stAccEnable" onchange="toggleStaffAccFields()"/> Aktifkan</label></div>' +
+            '<div id="stAccFields" class="hidden">' +
+              '<div class="grid-2">' +
+                '<div class="field"><label>Username * <a href="javascript:void(0)" onclick="fillSuggestUser()" style="font-weight:600;color:#0B2545;margin-left:6px;">(Buat Otomatis)</a></label><input id="stAccUser" class="mono" placeholder="contoh: budi.santoso" oninput="this.value=this.value.replace(/\\s+/g,\'\').toLowerCase()"/></div>' +
+                '<div class="field"><label>Peran Akses *</label><select id="stAccRole">' + roleOpts + '</select></div>' +
+              '</div>' +
+              '<div class="field"><label>Password Awal (min. 6 karakter, SHA-256) *</label><div class="pwd-wrap"><input type="password" id="stAccPwd" placeholder="Minimal 6 karakter"/><button type="button" class="pwd-toggle" onclick="togglePwdVis(\'stAccPwd\', this)">Lihat</button></div></div>' +
+            '</div>' +
+          '</div>';
+        }
+      }
+
+      openModal((cur ? 'Edit ' : 'Tambah ') + meta.title,
+        '<form onsubmit="submitStaff(event,\'' + key + '\',\'' + esc(editId || '') + '\',\'' + esc(linkedAk ? linkedAk.id : '') + '\')">' +
+          photoEditorHtml(cur ? cur.nama : 'SRT') +
+          '<div class="grid-2">' +
+            '<div class="field"><label>' + (key === 'guru' ? 'NIP' : 'NIP / ID') + '</label><input id="stNip" value="' + esc(cur ? (cur.nip || cur.nipId || '') : '') + '"/></div>' +
+            '<div class="field"><label>Jenis Kelamin</label><select id="stJk"><option value="L" ' + (cur && cur.jenisKelamin === 'L' ? 'selected' : '') + '>Laki-laki</option><option value="P" ' + (cur && cur.jenisKelamin === 'P' ? 'selected' : '') + '>Perempuan</option></select></div>' +
+          '</div>' +
+          '<div class="field"><label>Nama Lengkap *</label><input id="stNama" required value="' + esc(cur ? cur.nama : '') + '"/></div>' +
+          specificHtml +
+          '<div class="grid-2">' +
+            '<div class="field"><label>No. HP (WhatsApp)</label><input id="stHp" value="' + esc(cur ? cur.noHp : '') + '"/></div>' +
+            '<div class="field"><label>Email</label><input type="email" id="stEmail" value="' + esc(cur ? cur.email : '') + '"/></div>' +
+          '</div>' +
+          accHtml +
+          '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" id="stSaveBtn" class="btn btn-primary">Simpan</button></div>' +
+        '</form>');
+      peRender();
+    }
+
+    function onTugasChange() {
+      var t = document.getElementById('stTugas').value;
+      document.getElementById('stWakasekWrap').classList.toggle('hidden', t !== 'Wakil Kepala Sekolah');
+      document.getElementById('stLabWrap').classList.toggle('hidden', t !== 'Kepala Laboratorium');
+      var showCustom = t === 'Lainnya' ||
+        (t === 'Wakil Kepala Sekolah' && document.getElementById('stWakasek').value === 'Lainnya') ||
+        (t === 'Kepala Laboratorium' && document.getElementById('stLab').value === 'Lainnya');
+      document.getElementById('stDetailCustomWrap').classList.toggle('hidden', !showCustom);
+      var roleEl = document.getElementById('stAccRole');
+      if (roleEl && !document.getElementById('stAccAktif')) {
+        roleEl.value = t === 'Kepala Sekolah' ? 'Admin' : 'Guru';
+      }
+    }
+    function onTugasDetailChange() { onTugasChange(); }
+    function toggleStaffAccFields() {
+      var en = document.getElementById('stAccEnable').checked;
+      document.getElementById('stAccFields').classList.toggle('hidden', !en);
+      if (en && !document.getElementById('stAccUser').value) fillSuggestUser();
+    }
+    function fillSuggestUser() {
+      var nama = document.getElementById('stNama').value;
+      document.getElementById('stAccUser').value = suggestUsername(nama);
+    }
+
+    function submitStaff(e, key, editId, linkedAkId) {
+      e.preventDefault();
+      var meta = STAFF_META[key];
+      var nama = document.getElementById('stNama').value.trim();
+      var obj = {
+        nama: nama,
+        jenisKelamin: document.getElementById('stJk').value,
+        noHp: document.getElementById('stHp').value.trim(),
+        email: document.getElementById('stEmail').value.trim(),
+        photoUrl: PHOTO_STATE.photoUrl,
+        photoZoom: PHOTO_STATE.photoZoom,
+        photoOffsetX: PHOTO_STATE.photoOffsetX,
+        photoOffsetY: PHOTO_STATE.photoOffsetY
+      };
+      if (editId) obj.id = editId;
+      if (key === 'guru') {
+        var tugas = document.getElementById('stTugas').value;
+        var detail = '';
+        if (tugas === 'Wakil Kepala Sekolah') {
+          var w = document.getElementById('stWakasek').value;
+          detail = w === 'Lainnya' ? document.getElementById('stDetailCustom').value.trim() : w;
+        } else if (tugas === 'Kepala Laboratorium') {
+          var l = document.getElementById('stLab').value;
+          detail = l === 'Lainnya' ? document.getElementById('stDetailCustom').value.trim() : l;
+        } else if (tugas === 'Lainnya') {
+          detail = document.getElementById('stDetailCustom').value.trim();
+        }
+        obj.nip = document.getElementById('stNip').value.trim();
+        obj.jenjang = document.getElementById('stJen').value;
+        obj.mapelUtama = document.getElementById('stMapel').value.trim();
+        obj.tugasTambahan = tugas;
+        obj.tugasTambahanDetail = detail;
+      } else if (key === 'wali-asuh') {
+        obj.nipId = document.getElementById('stNip').value.trim();
+        obj.jenjangBinaan = document.getElementById('stJen').value;
+        obj.kelompokAsuh = document.getElementById('stKel').value.trim();
+      } else if (key === 'wali-asrama') {
+        obj.nipId = document.getElementById('stNip').value.trim();
+        obj.jenisAsrama = document.getElementById('stJenis').value;
+        obj.gedungAsrama = document.getElementById('stGedung').value.trim();
+      } else {
+        obj.nipId = document.getElementById('stNip').value.trim();
+        obj.jabatan = document.getElementById('stJab').value.trim();
+        obj.unitKerja = document.getElementById('stUnit').value.trim();
+      }
+
+      var createEn = document.getElementById('stAccEnable') && document.getElementById('stAccEnable').checked;
+      var newPwd = document.getElementById('stAccPwd') ? document.getElementById('stAccPwd').value : '';
+      if (createEn) {
+        var uVal = document.getElementById('stAccUser').value.trim().toLowerCase();
+        if (uVal.length < 3 || !/^[a-z0-9._-]+$/.test(uVal)) {
+          return showToast('Username akun minimal 3 karakter tanpa spasi.', true);
+        }
+        if (newPwd.length < 6) return showToast('Password awal akun minimal 6 karakter.', true);
+      }
+      if (linkedAkId && newPwd.length > 0 && newPwd.length < 6) {
+        return showToast('Password baru akun minimal 6 karakter.', true);
+      }
+
+      var btn = document.getElementById('stSaveBtn');
+      btn.disabled = true;
+      runGas('saveRecord', TOKEN, meta.tab, obj).then(function (saved) {
+        var refId = saved && saved.id ? saved.id : editId;
+        if (linkedAkId) {
+          return runGas('updateAkun', TOKEN, linkedAkId, {
+            namaLengkap: nama,
+            role: document.getElementById('stAccRole').value,
+            aktif: document.getElementById('stAccAktif').checked,
+            password: newPwd
+          }).then(function () { return 'Data & akun diperbarui.'; });
+        }
+        if (createEn) {
+          return runGas('saveAkun', TOKEN, {
+            username: document.getElementById('stAccUser').value.trim().toLowerCase(),
+            namaLengkap: nama,
+            role: document.getElementById('stAccRole').value,
+            password: newPwd,
+            refId: refId
+          }).then(function () { return 'Data & akun login baru berhasil dibuat.'; });
+        }
+        return 'Data personel berhasil disimpan.';
+      }).then(function (msg) {
+        closeModal(); showToast(msg); return refreshData();
+      }).catch(function (err) {
+        showToast(err.message, true);
+        btn.disabled = false;
+      });
     }
 
     function delRec(tab, id) {
@@ -921,22 +1323,31 @@
     // ── AKUN PENGGUNA (Admin) ─────────────────────────────────────────
     function renderAkun(vp) {
       var rows = DATA.akun.map(function (a) {
-        return '<tr><td class="mono"><b>' + esc(a.username) + '</b></td><td>' + esc(a.namaLengkap) + '</td><td>' + esc(a.role) + '</td>' +
-          '<td class="mono" style="font-size:10.5px;color:#64748B;max-width:220px;word-break:break-all;">' + esc(a.passwordHash || '-') + '</td>' +
+        var isPerm = a.id === 'ak-admin-permanent' || String(a.username || '').toLowerCase() === 'kurniaandoko';
+        return '<tr>' +
+          '<td class="mono"><b>' + esc(a.username) + '</b>' + (isPerm ? ' <span class="badge badge-navy">Admin Permanen</span>' : '') + '</td>' +
+          '<td>' + esc(a.namaLengkap) + '</td>' +
+          '<td>' + esc(a.role) + '</td>' +
+          '<td class="mono" style="font-size:10.5px;color:#64748B;max-width:200px;word-break:break-all;">' + esc(a.passwordHash || '-') + '</td>' +
           '<td>' + (a.aktif ? '<span class="txt-ok">Aktif</span>' : '<span class="txt-err">Nonaktif</span>') + '</td>' +
-          '<td><button type="button" class="btn btn-outline" onclick="toggleAkun(\'' + esc(a.id) + '\')">Ubah Status</button></td></tr>';
+          '<td style="white-space:nowrap;">' +
+            (isPerm ? '-' :
+              '<button type="button" class="btn btn-outline btn-sm" onclick="openResetPwdModal(\'' + esc(a.id) + '\',\'' + esc(a.username) + '\')">Reset Password</button> ' +
+              '<button type="button" class="btn btn-outline btn-sm" onclick="toggleAkun(\'' + esc(a.id) + '\')">' + (a.aktif ? 'Nonaktifkan' : 'Aktifkan') + '</button> ' +
+              (a.id !== DATA.user.id ? '<button type="button" class="btn btn-danger btn-sm" onclick="delAkun(\'' + esc(a.id) + '\')">Hapus</button>' : '')) +
+          '</td></tr>';
       }).join('');
-      vp.innerHTML = '<div class="toolbar"><h2 style="font-size:20px;color:#0B2545;">Tab AkunPengguna (SHA-256)</h2><button type="button" class="btn btn-primary" onclick="openAkunModal()">+ Tambah Akun</button></div>' +
+      vp.innerHTML = '<div class="toolbar"><div><h2 style="font-size:20px;color:#0B2545;">Tab AkunPengguna (SHA-256)</h2><p style="font-size:12px;color:#64748B;">Semua perangkat yang membuka tautan Web App ini otomatis menggunakan akun yang sama dari Google Sheets.</p></div><button type="button" class="btn btn-primary" onclick="openAkunModal()">+ Tambah Akun</button></div>' +
         '<div class="card-table"><div class="table-wrap"><table><thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Hash SHA-256</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
     }
 
     function openAkunModal() {
       openModal('Tambah Akun Baru',
         '<form onsubmit="submitAkun(event)">' +
-          '<div class="field"><label>Username *</label><input id="akUser" required/></div>' +
+          '<div class="field"><label>Username (tanpa spasi) *</label><input id="akUser" required class="mono" oninput="this.value=this.value.replace(/\\s+/g,\'\').toLowerCase()"/></div>' +
           '<div class="field"><label>Nama Lengkap *</label><input id="akNama" required/></div>' +
           '<div class="field"><label>Peran *</label><select id="akRole"><option>Admin</option><option>Guru</option><option>Wali Asuh</option><option>Wali Asrama</option><option>Tendik</option></select></div>' +
-          '<div class="field"><label>Password (otomatis di-hash SHA-256) *</label><input type="password" id="akPwd" required minlength="6"/></div>' +
+          '<div class="field"><label>Password (otomatis di-hash SHA-256) *</label><div class="pwd-wrap"><input type="password" id="akPwd" required minlength="6"/><button type="button" class="pwd-toggle" onclick="togglePwdVis(\'akPwd\', this)">Lihat</button></div></div>' +
           '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">Simpan Akun</button></div>' +
         '</form>');
     }
@@ -948,12 +1359,31 @@
         namaLengkap: document.getElementById('akNama').value,
         role: document.getElementById('akRole').value,
         password: document.getElementById('akPwd').value
-      }).then(function () { closeModal(); showToast('Akun ditambahkan.'); return refreshData(); })
+      }).then(function () { closeModal(); showToast('Akun ditambahkan & siap dipakai di semua perangkat.'); return refreshData(); })
+        .catch(function (err) { showToast(err.message, true); });
+    }
+
+    function openResetPwdModal(id, uname) {
+      openModal('Reset Password — ' + uname,
+        '<form onsubmit="submitResetPwd(event,\'' + esc(id) + '\')">' +
+          '<div class="field"><label>Password Baru (min. 6 karakter) *</label><div class="pwd-wrap"><input type="password" id="rpPwd" required minlength="6"/><button type="button" class="pwd-toggle" onclick="togglePwdVis(\'rpPwd\', this)">Lihat</button></div></div>' +
+          '<div class="modal-actions"><button type="button" class="btn btn-outline" onclick="closeModal()">Batal</button><button type="submit" class="btn btn-primary">Simpan Password Baru</button></div>' +
+        '</form>');
+    }
+
+    function submitResetPwd(e, id) {
+      e.preventDefault();
+      runGas('updateAkun', TOKEN, id, { password: document.getElementById('rpPwd').value })
+        .then(function () { closeModal(); showToast('Password berhasil diperbarui.'); return refreshData(); })
         .catch(function (err) { showToast(err.message, true); });
     }
 
     function toggleAkun(id) {
       runGas('toggleAkunActive', TOKEN, id).then(function () { return refreshData(); })
+        .catch(function (err) { showToast(err.message, true); });
+    }
+    function delAkun(id) {
+      runGas('deleteAkun', TOKEN, id).then(function () { showToast('Akun dihapus.'); return refreshData(); })
         .catch(function (err) { showToast(err.message, true); });
     }
   </script>

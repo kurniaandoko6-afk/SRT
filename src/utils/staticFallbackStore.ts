@@ -669,6 +669,9 @@ export async function dispatchStaticApi<T = unknown>(
     if (webhook && !webhook.startsWith('https://script.google.com/')) {
       throw new Error('URL Web App Apps Script harus diawali https://script.google.com/...');
     }
+    if (webhook && webhook.endsWith('/dev')) {
+      throw new Error('Gunakan URL Web App yang berakhiran /exec (bukan /dev). Salin dari Deploy > Manage deployments.');
+    }
     db.settings = {
       ...db.settings,
       tahunAjaran: String(body.tahunAjaran || db.settings.tahunAjaran),
@@ -688,36 +691,94 @@ export async function dispatchStaticApi<T = unknown>(
 
   if (url === '/api/apps-script/sync' && method === 'POST') {
     requireStaticUser('Admin');
-    const webhook = db.settings.appsScriptWebhookUrl;
+    const overrideUrl = typeof body.appsScriptWebhookUrl === 'string' ? body.appsScriptWebhookUrl.trim() : '';
+    const webhook = overrideUrl || db.settings.appsScriptWebhookUrl;
     if (!webhook || !webhook.startsWith('https://script.google.com/')) {
-      throw new Error('Atur URL Web App Google Apps Script terlebih dahulu.');
+      throw new Error('Atur URL Web App Google Apps Script (https://script.google.com/.../exec) terlebih dahulu.');
     }
-    const res = await fetch(webhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'syncAll',
-        data: {
-          AkunPengguna: db.akun,
-          Siswa: db.siswa,
-          Guru: db.guru,
-          WaliAsuh: db.waliAsuh,
-          WaliAsrama: db.waliAsrama,
-          Tendik: db.tendik,
-          Kelas: db.kelas,
-          MataPelajaran: db.mapel,
-          JadwalPelajaran: db.jadwal,
-          PresensiQR: db.presensiQR,
-          SesiScanJadwal: db.sesiScan,
-          StatusAsrama: db.statusAsrama,
-          DataHaid: db.dataHaid,
-        },
-      }),
-    });
-    if (!res.ok) throw new Error(`Gagal sinkron ke Google Sheets (HTTP ${res.status}).`);
-    db.settings.lastSyncedAt = new Date().toISOString();
+    if (webhook.endsWith('/dev')) {
+      throw new Error('URL berakhiran /dev hanya untuk pemilik script. Gunakan URL Web App berakhiran /exec dari Deploy > Manage deployments.');
+    }
+    if (overrideUrl && overrideUrl !== db.settings.appsScriptWebhookUrl) {
+      db.settings.appsScriptWebhookUrl = overrideUrl;
+      saveStaticDb(db);
+    }
+
+    // Google Sheets membatasi 50.000 karakter per sel; saring foto base64 besar khusus pada payload sinkronisasi
+    let skippedPhotos = 0;
+    const sanitizeForSheet = <X,>(list: X[]): X[] =>
+      list.map((item) => {
+        if (!item || typeof item !== 'object') return item;
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.photoUrl === 'string' && rec.photoUrl.length > 45000) {
+          skippedPhotos++;
+          return { ...rec, photoUrl: '' } as X;
+        }
+        return item;
+      });
+
+    let res: Response;
+    try {
+      // Gunakan Content-Type text/plain agar tidak terkena blokir CORS preflight (OPTIONS) di Apps Script
+      res = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
+        body: JSON.stringify({
+          action: 'syncAll',
+          data: {
+            AkunPengguna: db.akun,
+            Siswa: sanitizeForSheet(db.siswa),
+            Guru: sanitizeForSheet(db.guru),
+            WaliAsuh: sanitizeForSheet(db.waliAsuh),
+            WaliAsrama: sanitizeForSheet(db.waliAsrama),
+            Tendik: sanitizeForSheet(db.tendik),
+            Kelas: db.kelas,
+            MataPelajaran: db.mapel,
+            JadwalPelajaran: db.jadwal,
+            PresensiQR: db.presensiQR,
+            SesiScanJadwal: db.sesiScan,
+            StatusAsrama: db.statusAsrama,
+            DataHaid: db.dataHaid,
+          },
+        }),
+      });
+    } catch {
+      throw new Error(
+        'Tidak dapat terhubung ke Apps Script. Pastikan URL berakhiran /exec, deployment diatur "Execute as: Me" dan "Who has access: Anyone", lalu deploy ulang sebagai versi baru.'
+      );
+    }
+
+    const rawText = await res.text();
+    let parsed: { ok?: boolean; error?: string; syncedAt?: string; skippedPhotos?: number } | null = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+
+    if (!res.ok) {
+      throw new Error(parsed?.error || `Gagal sinkron ke Google Sheets (HTTP ${res.status}).`);
+    }
+    if (!parsed) {
+      if (rawText.trim().startsWith('<')) {
+        throw new Error(
+          'Apps Script meminta login Google. Di Apps Script klik Deploy > Manage deployments > edit > ubah "Who has access" menjadi "Anyone", lalu pilih New version.'
+        );
+      }
+      throw new Error('Respons dari Google Apps Script tidak valid. Pastikan Code.gs sudah diperbarui dan di-deploy ulang.');
+    }
+    if (parsed.ok === false) {
+      throw new Error(parsed.error || 'Apps Script menolak sinkronisasi.');
+    }
+
+    db.settings.lastSyncedAt = parsed.syncedAt || new Date().toISOString();
     saveStaticDb(db);
-    return { ok: true, syncedAt: db.settings.lastSyncedAt } as unknown as T;
+    return {
+      ok: true,
+      syncedAt: db.settings.lastSyncedAt,
+      skippedPhotos: skippedPhotos + (parsed.skippedPhotos || 0),
+    } as unknown as T;
   }
 
   throw new Error(`Endpoint tidak didukung: ${method} ${url}`);

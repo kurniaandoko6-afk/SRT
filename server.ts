@@ -863,28 +863,56 @@ async function startServer() {
     }
   });
 
-  app.post('/api/apps-script/sync', requireAuth, requireRoles('Admin'), async (_req, res) => {
+  app.post('/api/apps-script/sync', requireAuth, requireRoles('Admin'), async (req, res) => {
     const db = loadDb();
-    const url = db.settings.appsScriptWebhookUrl;
+    const overrideUrl =
+      typeof req.body?.appsScriptWebhookUrl === 'string'
+        ? req.body.appsScriptWebhookUrl.trim()
+        : '';
+    const url = overrideUrl || db.settings.appsScriptWebhookUrl;
     if (!url || !isValidAppsScriptUrl(url)) {
       res.status(400).json({
-        error: 'Atur URL Web App Google Apps Script (https://script.google.com/...) terlebih dahulu.',
+        error: 'Atur URL Web App Google Apps Script (https://script.google.com/.../exec) terlebih dahulu.',
       });
       return;
     }
+    if (url.endsWith('/dev')) {
+      res.status(400).json({
+        error: 'URL berakhiran /dev hanya untuk pemilik script. Gunakan URL Web App berakhiran /exec dari Deploy > Manage deployments.',
+      });
+      return;
+    }
+    if (overrideUrl && overrideUrl !== db.settings.appsScriptWebhookUrl) {
+      db.settings.appsScriptWebhookUrl = overrideUrl;
+      saveDb(db);
+    }
+
+    let skippedPhotos = 0;
+    const sanitizeForSheet = <X,>(list: X[]): X[] =>
+      list.map((item) => {
+        if (!item || typeof item !== 'object') return item;
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.photoUrl === 'string' && rec.photoUrl.length > 45000) {
+          skippedPhotos++;
+          return { ...rec, photoUrl: '' } as X;
+        }
+        return item;
+      });
+
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        redirect: 'follow',
         body: JSON.stringify({
           action: 'syncAll',
           data: {
             AkunPengguna: db.akun,
-            Siswa: db.siswa,
-            Guru: db.guru,
-            WaliAsuh: db.waliAsuh,
-            WaliAsrama: db.waliAsrama,
-            Tendik: db.tendik,
+            Siswa: sanitizeForSheet(db.siswa),
+            Guru: sanitizeForSheet(db.guru),
+            WaliAsuh: sanitizeForSheet(db.waliAsuh),
+            WaliAsrama: sanitizeForSheet(db.waliAsrama),
+            Tendik: sanitizeForSheet(db.tendik),
             Kelas: db.kelas,
             MataPelajaran: db.mapel,
             JadwalPelajaran: db.jadwal,
@@ -895,13 +923,43 @@ async function startServer() {
           },
         }),
       });
+      const rawText = await response.text();
+      let parsed: { ok?: boolean; error?: string; syncedAt?: string; skippedPhotos?: number } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
       if (!response.ok) {
-        res.status(502).json({ error: `Gagal sinkron ke Google Sheets (HTTP ${response.status}).` });
+        res.status(502).json({
+          error: parsed?.error || `Gagal sinkron ke Google Sheets (HTTP ${response.status}).`,
+        });
         return;
       }
-      db.settings.lastSyncedAt = new Date().toISOString();
+      if (!parsed) {
+        if (rawText.trim().startsWith('<')) {
+          res.status(502).json({
+            error:
+              'Apps Script meminta login Google. Ubah "Who has access" menjadi "Anyone" lalu deploy ulang sebagai New version.',
+          });
+          return;
+        }
+        res.status(502).json({
+          error: 'Respons dari Google Apps Script tidak valid. Pastikan Code.gs sudah diperbarui dan di-deploy ulang.',
+        });
+        return;
+      }
+      if (parsed.ok === false) {
+        res.status(502).json({ error: parsed.error || 'Apps Script menolak sinkronisasi.' });
+        return;
+      }
+      db.settings.lastSyncedAt = parsed.syncedAt || new Date().toISOString();
       saveDb(db);
-      res.json({ ok: true, syncedAt: db.settings.lastSyncedAt });
+      res.json({
+        ok: true,
+        syncedAt: db.settings.lastSyncedAt,
+        skippedPhotos: skippedPhotos + (parsed.skippedPhotos || 0),
+      });
     } catch {
       res.status(502).json({ error: 'Tidak dapat menghubungi URL Google Apps Script.' });
     }

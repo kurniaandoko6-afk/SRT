@@ -239,12 +239,27 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const handleSyncSheets = async () => {
     setError('');
     setSyncMsg('');
+    const cleanUrl = webhookUrl.trim();
+    if (!cleanUrl) {
+      setError('Masukkan URL Web App Google Apps Script (.../exec) terlebih dahulu.');
+      return;
+    }
     setSaving(true);
     try {
-      const res = await apiFetch<{ syncedAt: string }>('/api/apps-script/sync', {
-        method: 'POST',
-      });
-      setSyncMsg(`Berhasil sinkron ke Google Sheets pada ${new Date(res.syncedAt).toLocaleString('id-ID')}.`);
+      const res = await apiFetch<{ syncedAt: string; skippedPhotos?: number }>(
+        '/api/apps-script/sync',
+        {
+          method: 'POST',
+          body: JSON.stringify({ appsScriptWebhookUrl: cleanUrl }),
+        }
+      );
+      const photoNote =
+        res.skippedPhotos && res.skippedPhotos > 0
+          ? ` (${res.skippedPhotos} foto besar dilewati karena batas 50.000 karakter per sel Google Sheets; foto tetap aman di perangkat).`
+          : '';
+      setSyncMsg(
+        `Berhasil sinkron ke Google Sheets pada ${new Date(res.syncedAt).toLocaleString('id-ID')}.${photoNote}`
+      );
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal sinkronisasi.');
@@ -474,6 +489,9 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                   placeholder="https://script.google.com/macros/s/.../exec"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
                 />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Gunakan link berakhiran <strong>/exec</strong> dengan pengaturan Deploy: <em>Execute as: Me</em> &amp; <em>Who has access: Anyone</em>.
+                </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

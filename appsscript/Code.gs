@@ -81,6 +81,8 @@ function setupSheets() {
         .setBackground('#0B2545')
         .setFontColor('#FFFFFF');
       sh.setFrozenRows(1);
+    } else {
+      migrateTabSchema_(sh, name);
     }
   });
 
@@ -611,6 +613,32 @@ function saveAkun(token, item) {
   return rec;
 }
 
+function updateAkun(token, id, patch) {
+  requireSession_(token, ['Admin']);
+  const rows = readTable_('AkunPengguna');
+  const target = rows.find(function (a) { return a.id === id; });
+  if (!target) throw new Error('Akun tidak ditemukan.');
+  const isPerm = target.id === 'ak-admin-permanent' || String(target.username || '').toLowerCase() === 'kurniaandoko';
+  const validRoles = ['Admin', 'Guru', 'Wali Asuh', 'Wali Asrama', 'Tendik'];
+  if (isPerm && (patch.aktif === false || (patch.role && patch.role !== 'Admin'))) {
+    throw new Error('Akun Admin permanen Kurniaandoko tidak dapat dinonaktifkan atau diubah perannya.');
+  }
+  const newPwd = typeof patch.password === 'string' ? patch.password : '';
+  if (newPwd.length > 0 && newPwd.length < 6) {
+    throw new Error('Password baru minimal 6 karakter.');
+  }
+  const nextRole = (patch.role && validRoles.indexOf(patch.role) !== -1) ? patch.role : target.role;
+  const updated = Object.assign({}, target, {
+    namaLengkap: patch.namaLengkap ? String(patch.namaLengkap).trim() : target.namaLengkap,
+    role: isPerm ? 'Admin' : nextRole,
+    refId: typeof patch.refId === 'string' ? patch.refId : target.refId,
+    aktif: isPerm ? true : (typeof patch.aktif === 'boolean' ? patch.aktif : target.aktif),
+    passwordHash: newPwd.length >= 6 ? sha256Hex(newPwd) : target.passwordHash,
+  });
+  updateRowObject_('AkunPengguna', id, updated);
+  return updated;
+}
+
 function toggleAkunActive(token, id) {
   const user = requireSession_(token, ['Admin']);
   if (user.id === id) throw new Error('Tidak dapat menonaktifkan akun sendiri.');
@@ -642,13 +670,23 @@ function doPost(e) {
       return jsonOut_(loginUser(payload.username, payload.password));
     }
     if (payload.action === 'syncAll' && payload.data) {
-      setupSheets();
+      let skippedPhotos = 0;
       Object.keys(SHEET_SCHEMA).forEach(function (tab) {
         if (Array.isArray(payload.data[tab])) {
-          writeTableObjects_(tab, payload.data[tab]);
+          ensureTabExists_(tab);
+          const safeItems = payload.data[tab].map(function (item) {
+            if (!item || typeof item !== 'object') return item;
+            const copy = Object.assign({}, item);
+            if (typeof copy.photoUrl === 'string' && copy.photoUrl.length > 48000) {
+              copy.photoUrl = '';
+              skippedPhotos++;
+            }
+            return copy;
+          });
+          writeTableObjects_(tab, safeItems);
         }
       });
-      return jsonOut_({ ok: true, syncedAt: new Date().toISOString() });
+      return jsonOut_({ ok: true, syncedAt: new Date().toISOString(), skippedPhotos: skippedPhotos });
     }
     return jsonOut_({ ok: false, error: 'Aksi tidak dikenal.' });
   } catch (err) {
@@ -661,6 +699,37 @@ function jsonOut_(obj) {
 }
 
 // ── INTERNAL SHEET HELPERS ────────────────────────────────────────────
+function migrateTabSchema_(sh, tabName) {
+  const targetHeaders = SHEET_SCHEMA[tabName];
+  const lastCol = sh.getLastColumn();
+  if (lastCol === 0) return;
+  const currentHeaders = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
+  const sameOrder = currentHeaders.length === targetHeaders.length &&
+    targetHeaders.every(function (h, i) { return currentHeaders[i] === h; });
+  if (sameOrder) return;
+
+  const lastRow = sh.getLastRow();
+  const dataObjs = [];
+  if (lastRow >= 2) {
+    const rawRows = sh.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    rawRows.forEach(function (row) {
+      if (row[0] === '') return;
+      const obj = {};
+      currentHeaders.forEach(function (h, idx) { obj[h] = row[idx]; });
+      dataObjs.push(obj);
+    });
+  }
+  sh.clearContents();
+  const newRows = [targetHeaders].concat(dataObjs.map(function (obj) {
+    return targetHeaders.map(function (h) {
+      return obj[h] === undefined || obj[h] === null ? '' : obj[h];
+    });
+  }));
+  sh.getRange(1, 1, newRows.length, targetHeaders.length).setValues(newRows);
+  sh.getRange(1, 1, 1, targetHeaders.length).setFontWeight('bold').setBackground('#0B2545').setFontColor('#FFFFFF');
+  sh.setFrozenRows(1);
+}
+
 function ensureTabExists_(tabName) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(tabName);
@@ -670,6 +739,8 @@ function ensureTabExists_(tabName) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers]);
     sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#0B2545').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
+  } else {
+    migrateTabSchema_(sh, tabName);
   }
   return sh;
 }
@@ -703,6 +774,7 @@ function toRow_(tabName, obj) {
     const v = obj[h];
     if (MULTI_FIELDS[h]) return Array.isArray(v) ? v.join(';') : String(v || '');
     if (v === undefined || v === null) return '';
+    if (typeof v === 'string' && v.length > 48000) return v.slice(0, 48000);
     return v;
   });
 }
