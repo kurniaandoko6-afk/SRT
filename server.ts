@@ -802,6 +802,26 @@ async function startServer() {
     res.json(db.settings);
   });
 
+  app.get('/api/apps-script/files', requireAuth, requireRoles('Admin'), (_req, res) => {
+    try {
+      const baseDir = path.resolve(process.cwd(), 'appsscript');
+      const codeGsPath = path.resolve(baseDir, 'Code.gs');
+      const indexHtmlPath = path.resolve(baseDir, 'Index.html');
+      if (
+        !codeGsPath.startsWith(baseDir + path.sep) ||
+        !indexHtmlPath.startsWith(baseDir + path.sep)
+      ) {
+        res.status(403).json({ error: 'Akses file tidak valid.' });
+        return;
+      }
+      const codeGs = fs.existsSync(codeGsPath) ? fs.readFileSync(codeGsPath, 'utf8') : '';
+      const indexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, 'utf8') : '';
+      res.json({ codeGs, indexHtml });
+    } catch {
+      res.status(500).json({ error: 'Gagal membaca berkas Google Apps Script.' });
+    }
+  });
+
   app.post('/api/apps-script/sync', requireAuth, requireRoles('Admin'), async (_req, res) => {
     const db = loadDb();
     const url = db.settings.appsScriptWebhookUrl;

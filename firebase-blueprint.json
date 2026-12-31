@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "AkunPengguna": {
+      "title": "AkunPengguna",
+      "description": "Allowlist akun Google yang didaftarkan oleh Admin untuk masuk ke SRT-DiHatiKu.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "namaLengkap": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Admin", "Guru", "Wali Asuh", "Wali Asrama", "Tendik"]
+        },
+        "refId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "aktif": {
+          "type": "boolean"
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "namaLengkap", "role", "aktif", "createdAt", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Pengaturan global sekolah SRT 2 Kota Lhokseumawe.",
+      "type": "object",
+      "properties": {
+        "schoolName": { "type": "string", "maxLength": 160 },
+        "loginSchoolName": { "type": "string", "maxLength": 200 },
+        "tahunAjaran": { "type": "string", "maxLength": 30 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "appsScriptWebhookUrl": { "type": "string", "maxLength": 500 },
+        "lastSyncedAt": { "type": "string", "maxLength": 60 },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolName", "loginSchoolName", "tahunAjaran", "semester", "appsScriptWebhookUrl", "updatedAt"]
+    },
+    "Siswa": {
+      "title": "Siswa",
+      "description": "Data pokok siswa jenjang SRD, SRMP, dan SRMA.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nis": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 40 },
+        "nama": { "type": "string", "maxLength": 160 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "jenjang": { "type": "string", "enum": ["SRD", "SRMP", "SRMA"] },
+        "kelasId": { "type": "string", "maxLength": 80 },
+        "noHp": { "type": "string", "maxLength": 30 },
+        "noHpOrtu": { "type": "string", "maxLength": 30 },
+        "namaOrtu": { "type": "string", "maxLength": 160 },
+        "alamat": { "type": "string", "maxLength": 400 },
+        "kamarAsrama": { "type": "string", "maxLength": 120 },
+        "waliAsuhIds": { "type": "array" },
+        "waliAsramaIds": { "type": "array" },
+        "qrCode": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 200000 },
+        "photoZoom": { "type": "number" },
+        "photoOffsetX": { "type": "number" },
+        "photoOffsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nis", "nama", "jenisKelamin", "jenjang", "kelasId", "waliAsuhIds", "waliAsramaIds", "qrCode", "updatedAt"]
+    },
+    "Guru": {
+      "title": "Guru",
+      "description": "Data guru mata pelajaran dan wali kelas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nip": { "type": "string", "maxLength": 40 },
+        "nama": { "type": "string", "maxLength": 160 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "jenjang": { "type": "string", "enum": ["SRD", "SRMP", "SRMA", "Semua"] },
+        "mapelUtama": { "type": "string", "maxLength": 120 },
+        "noHp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "alamat": { "type": "string", "maxLength": 400 },
+        "photoUrl": { "type": "string", "maxLength": 200000 },
+        "photoZoom": { "type": "number" },
+        "photoOffsetX": { "type": "number" },
+        "photoOffsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "jenisKelamin", "jenjang", "updatedAt"]
+    },
+    "WaliAsuh": {
+      "title": "WaliAsuh",
+      "description": "Data wali asuh pembina kelompok siswa.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nipId": { "type": "string", "maxLength": 40 },
+        "nama": { "type": "string", "maxLength": 160 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "jenjangBinaan": { "type": "string", "enum": ["SRD", "SRMP", "SRMA", "Semua"] },
+        "kelompokAsuh": { "type": "string", "maxLength": 120 },
+        "noHp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 200000 },
+        "photoZoom": { "type": "number" },
+        "photoOffsetX": { "type": "number" },
+        "photoOffsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "jenisKelamin", "jenjangBinaan", "updatedAt"]
+    },
+    "WaliAsrama": {
+      "title": "WaliAsrama",
+      "description": "Data wali asrama pembina gedung putra/putri.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nipId": { "type": "string", "maxLength": 40 },
+        "nama": { "type": "string", "maxLength": 160 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "gedungAsrama": { "type": "string", "maxLength": 120 },
+        "jenisAsrama": { "type": "string", "enum": ["Putra", "Putri"] },
+        "noHp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 200000 },
+        "photoZoom": { "type": "number" },
+        "photoOffsetX": { "type": "number" },
+        "photoOffsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "jenisKelamin", "jenisAsrama", "updatedAt"]
+    },
+    "Tendik": {
+      "title": "Tendik",
+      "description": "Data tenaga kependidikan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nipId": { "type": "string", "maxLength": 40 },
+        "nama": { "type": "string", "maxLength": 160 },
+        "jenisKelamin": { "type": "string", "enum": ["L", "P"] },
+        "jabatan": { "type": "string", "maxLength": 120 },
+        "unitKerja": { "type": "string", "maxLength": 120 },
+        "noHp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 200000 },
+        "photoZoom": { "type": "number" },
+        "photoOffsetX": { "type": "number" },
+        "photoOffsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nama", "jenisKelamin", "jabatan", "updatedAt"]
+    },
+    "Kelas": {
+      "title": "Kelas",
+      "description": "Rombongan belajar per jenjang dan tingkat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaKelas": { "type": "string", "maxLength": 80 },
+        "jenjang": { "type": "string", "enum": ["SRD", "SRMP", "SRMA"] },
+        "tingkat": { "type": "number" },
+        "ruang": { "type": "string", "maxLength": 60 },
+        "waliKelasId": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "namaKelas", "jenjang", "tingkat", "updatedAt"]
+    },
+    "MataPelajaran": {
+      "title": "MataPelajaran",
+      "description": "Mata pelajaran dengan alokasi JP per jenjang dan tingkat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kodeMapel": { "type": "string", "maxLength": 40 },
+        "namaMapel": { "type": "string", "maxLength": 120 },
+        "jenjang": { "type": "string", "enum": ["SRD", "SRMP", "SRMA"] },
+        "tingkat": { "type": "number" },
+        "jumlahJP": { "type": "number" },
+        "kelompok": { "type": "string", "enum": ["Wajib", "Pilihan", "Keasramaan"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "kodeMapel", "namaMapel", "jenjang", "tingkat", "jumlahJP", "kelompok", "updatedAt"]
+    },
+    "JadwalPelajaran": {
+      "title": "JadwalPelajaran",
+      "description": "Jadwal pelajaran per kelas yang sinkron dengan guru dan mapel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hari": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] },
+        "jamKe": { "type": "string", "maxLength": 30 },
+        "waktuMulai": { "type": "string", "maxLength": 10 },
+        "waktuSelesai": { "type": "string", "maxLength": 10 },
+        "kelasId": { "type": "string", "maxLength": 80 },
+        "mapelId": { "type": "string", "maxLength": 80 },
+        "guruId": { "type": "string", "maxLength": 80 },
+        "ruang": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "hari", "jamKe", "waktuMulai", "waktuSelesai", "kelasId", "mapelId", "guruId", "updatedAt"]
+    },
+    "PresensiQR": {
+      "title": "PresensiQR",
+      "description": "Hasil scan QR presensi siswa per sesi jadwal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "maxLength": 20 },
+        "jadwalId": { "type": "string", "maxLength": 80 },
+        "siswaId": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Hadir", "Sakit", "Izin", "Alpa"] },
+        "waktuScan": { "type": "string", "maxLength": 30 },
+        "scannedByUserId": { "type": "string", "maxLength": 160 },
+        "scannedByNama": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "jadwalId", "siswaId", "status", "waktuScan", "scannedByUserId", "scannedByNama", "updatedAt"]
+    },
+    "SesiScanJadwal": {
+      "title": "SesiScanJadwal",
+      "description": "Status apakah guru sudah melakukan scan barcode presensi siswa pada jadwal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tanggal": { "type": "string", "maxLength": 20 },
+        "jadwalId": { "type": "string", "maxLength": 80 },
+        "sudahScan": { "type": "boolean" },
+        "waktuScanPertama": { "type": "string", "maxLength": 30 },
+        "guruUserId": { "type": "string", "maxLength": 160 },
+        "guruNama": { "type": "string", "maxLength": 160 },
+        "totalSiswaScan": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tanggal", "jadwalId", "sudahScan", "waktuScanPertama", "guruUserId", "guruNama", "totalSiswaScan", "updatedAt"]
+    },
+    "StatusAsrama": {
+      "title": "StatusAsrama",
+      "description": "Laporan status asrama (Pulang, Sakit Pulang ke Rumah, Sakit di Asrama).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "maxLength": 80 },
+        "tanggal": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Di Asrama", "Pulang", "Sakit (Pulang ke Rumah)", "Sakit di Asrama"] },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalSelesai": { "type": "string", "maxLength": 20 },
+        "catatan": { "type": "string", "maxLength": 1000 },
+        "tindakLanjutWali": { "type": "string", "maxLength": 1000 },
+        "suratDocumentId": { "type": "string", "maxLength": 80 },
+        "suratNamaFile": { "type": "string", "maxLength": 200 },
+        "sudahKembali": { "type": "boolean" },
+        "tanggalKembaliAktual": { "type": "string", "maxLength": 20 },
+        "updatedByUserId": { "type": "string", "maxLength": 160 },
+        "updatedByNama": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "siswaId", "tanggal", "status", "sudahKembali", "updatedByUserId", "updatedByNama", "updatedAt"]
+    },
+    "DataHaid": {
+      "title": "DataHaid",
+      "description": "Catatan haid khusus siswi perempuan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siswaId": { "type": "string", "maxLength": 80 },
+        "tanggalMulai": { "type": "string", "maxLength": 20 },
+        "tanggalSelesai": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Sedang Haid", "Selesai"] },
+        "catatan": { "type": "string", "maxLength": 600 },
+        "updatedByUserId": { "type": "string", "maxLength": 160 },
+        "updatedByNama": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "siswaId", "tanggalMulai", "status", "updatedByUserId", "updatedByNama", "updatedAt"]
+    },
+    "SuratDocument": {
+      "title": "SuratDocument",
+      "description": "Berkas surat izin pulang / kontrol dokter terkompresi (maks 650 KB).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "filename": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "uploadedBy": { "type": "string", "maxLength": 160 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "filename", "mimeType", "sizeBytes", "dataUrl", "uploadedBy", "uploadedAt"]
+    }
+  },
+  "firestore": {
+    "/akunPengguna/{email}": {
+      "schema": { "$ref": "#/entities/AkunPengguna" },
+      "description": "Allowlist akun Google terdaftar yang dikelola Admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Pengaturan aplikasi SRT 2 Kota Lhokseumawe (dokumen utama: main)."
+    },
+    "/siswa/{docId}": {
+      "schema": { "$ref": "#/entities/Siswa" },
+      "description": "Data siswa jenjang SRD, SRMP, SRMA."
+    },
+    "/guru/{docId}": {
+      "schema": { "$ref": "#/entities/Guru" },
+      "description": "Data guru dan wali kelas."
+    },
+    "/waliAsuh/{docId}": {
+      "schema": { "$ref": "#/entities/WaliAsuh" },
+      "description": "Data wali asuh."
+    },
+    "/waliAsrama/{docId}": {
+      "schema": { "$ref": "#/entities/WaliAsrama" },
+      "description": "Data wali asrama."
+    },
+    "/tendik/{docId}": {
+      "schema": { "$ref": "#/entities/Tendik" },
+      "description": "Data tenaga kependidikan."
+    },
+    "/kelas/{docId}": {
+      "schema": { "$ref": "#/entities/Kelas" },
+      "description": "Data rombongan belajar."
+    },
+    "/mapel/{docId}": {
+      "schema": { "$ref": "#/entities/MataPelajaran" },
+      "description": "Data mata pelajaran dan alokasi JP."
+    },
+    "/jadwal/{docId}": {
+      "schema": { "$ref": "#/entities/JadwalPelajaran" },
+      "description": "Data jadwal pelajaran per kelas."
+    },
+    "/presensiQR/{docId}": {
+      "schema": { "$ref": "#/entities/PresensiQR" },
+      "description": "Log hasil scan barcode/QR presensi siswa."
+    },
+    "/sesiScan/{docId}": {
+      "schema": { "$ref": "#/entities/SesiScanJadwal" },
+      "description": "Rekap status guru sudah/belum scan presensi siswa per jadwal."
+    },
+    "/statusAsrama/{docId}": {
+      "schema": { "$ref": "#/entities/StatusAsrama" },
+      "description": "Status kepulangan, sakit pulang, dan sakit di asrama siswa."
+    },
+    "/dataHaid/{docId}": {
+      "schema": { "$ref": "#/entities/DataHaid" },
+      "description": "Data haid khusus siswi perempuan."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/SuratDocument" },
+      "description": "Lampiran surat izin pulang / kontrol dokter."
+    }
+  }
+}

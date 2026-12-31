@@ -1,36 +1,14 @@
-// Session token is kept strictly in JS/React memory (never in localStorage/sessionStorage).
-let memoryToken: string | null = null;
+import { dispatchFirestoreApi } from './services/firestoreApi';
 
-export function setAuthToken(token: string | null) {
-  memoryToken = token;
+// Session state is managed by Firebase Auth (Google Sign-In).
+export function setAuthToken(_token: string | null) {
+  // Retained for compatibility with existing callers
 }
 
 export function getAuthToken(): string | null {
-  return memoryToken;
+  return null;
 }
 
 export async function apiFetch<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...((options.headers as Record<string, string>) || {}),
-  };
-  if (memoryToken) {
-    headers.Authorization = `Bearer ${memoryToken}`;
-  }
-  const res = await fetch(url, { ...options, headers });
-  const text = await res.text();
-  let json: unknown = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
-  }
-  if (!res.ok) {
-    const errMsg =
-      json && typeof json === 'object' && 'error' in json
-        ? String((json as { error: unknown }).error)
-        : `Terjadi kesalahan (HTTP ${res.status})`;
-    throw new Error(errMsg);
-  }
-  return json as T;
+  return dispatchFirestoreApi<T>(url, options);
 }

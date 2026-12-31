@@ -162,17 +162,56 @@ export function LiveAsramaPage({
       setError('Surat wajib berformat PDF, JPG, PNG, atau WEBP.');
       return;
     }
+    if (file.type === 'application/pdf' && file.size > 650 * 1024) {
+      setError('Ukuran file PDF maksimal 650 KB agar dapat tersimpan di cloud database.');
+      return;
+    }
     if (file.size > 6 * 1024 * 1024) {
-      setError('Ukuran file surat maksimal 6 MB.');
+      setError('Ukuran file gambar maksimal 6 MB.');
       return;
     }
     setUploading(true);
     const reader = new FileReader();
     reader.onload = async () => {
       try {
+        let finalDataUrl = String(reader.result);
+        let finalMime = file.type;
+        if (file.type.startsWith('image/') && file.size > 500 * 1024) {
+          finalDataUrl = await new Promise<string>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              const maxSide = 1400;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxSide || h > maxSide) {
+                if (w > h) {
+                  h = Math.round((h * maxSide) / w);
+                  w = maxSide;
+                } else {
+                  w = Math.round((w * maxSide) / h);
+                  h = maxSide;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return reject(new Error('Gagal memproses gambar.'));
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.72));
+            };
+            img.onerror = () => reject(new Error('Gagal membaca gambar surat.'));
+            img.src = String(reader.result);
+          });
+          finalMime = 'image/jpeg';
+        }
         const res = await apiFetch<{ id: string; filename: string }>('/api/documents', {
           method: 'POST',
-          body: JSON.stringify({ filename: file.name, dataUrl: String(reader.result) }),
+          body: JSON.stringify({
+            filename: file.name,
+            mimeType: finalMime,
+            dataUrl: finalDataUrl,
+          }),
         });
         setSForm((prev) => ({
           ...prev,

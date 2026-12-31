@@ -1,10 +1,13 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import { DialogProvider } from './components/ConfirmContext';
+import { DialogProvider } from './components/ConfirmContext.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
-  <DialogProvider>
-    <App />
-  </DialogProvider>
+  <ErrorBoundary>
+    <DialogProvider>
+      <App />
+    </DialogProvider>
+  </ErrorBoundary>
 );

@@ -18,21 +18,25 @@ export interface PhotoFraming {
 
 export interface AkunPengguna {
   id: string;
+  email?: string;
   username: string;
-  passwordHash?: string; // SHA-256 hex digest (returned to Admin only for Sheets sync)
+  passwordHash?: string;
   namaLengkap: string;
   role: UserRole;
   refId?: string;
   aktif: boolean;
+  photoUrl?: string;
   createdAt: string;
 }
 
 export interface SessionUser {
   id: string;
+  email?: string;
   username: string;
   namaLengkap: string;
   role: UserRole;
   refId?: string;
+  photoUrl?: string;
 }
 
 export interface Siswa extends PhotoFraming {

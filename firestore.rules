@@ -1,0 +1,486 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── PRIMITIVE HELPERS ─────────────────────────────────────────
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 5 &&
+        email.size() <= 160 &&
+        email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isVerified() {
+      return request.auth != null &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && userEmail() == 'kurniaandoko6@gmail.com';
+    }
+
+    function akunDocPath(email) {
+      return /databases/$(database)/documents/akunPengguna/$(email);
+    }
+
+    function hasActiveAccount() {
+      return isVerified() &&
+        exists(akunDocPath(userEmail())) &&
+        get(akunDocPath(userEmail())).data.aktif == true;
+    }
+
+    function currentRole() {
+      return isBootstrapAdmin()
+        ? 'Admin'
+        : get(akunDocPath(userEmail())).data.role;
+    }
+
+    function isRegisteredUser() {
+      return isBootstrapAdmin() || hasActiveAccount();
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (hasActiveAccount() && currentRole() == 'Admin');
+    }
+
+    function isGuruOrAdmin() {
+      return isAdmin() || (hasActiveAccount() && currentRole() == 'Guru');
+    }
+
+    function isWaliOrAdmin() {
+      return isAdmin() || (hasActiveAccount() && (currentRole() == 'Wali Asuh' || currentRole() == 'Wali Asrama'));
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidPhotoFields(data) {
+      return isOptString(data, 'photoUrl', 200000) &&
+        isOptNumber(data, 'photoZoom', 1, 3) &&
+        isOptNumber(data, 'photoOffsetX', -50, 50) &&
+        isOptNumber(data, 'photoOffsetY', -50, 50);
+    }
+
+    function isValidBoundedIdList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 80));
+    }
+
+    // ── VALIDATION BLUEPRINTS ─────────────────────────────────────
+    function isValidAkunPengguna(data, docEmail) {
+      return data.keys().hasAll(['email', 'namaLengkap', 'role', 'aktif', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'namaLengkap', 'role', 'refId', 'aktif', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        isValidEmail(data.email) &&
+        data.email == docEmail &&
+        data.namaLengkap is string && data.namaLengkap.size() >= 2 && data.namaLengkap.size() <= 120 &&
+        data.role in ['Admin', 'Guru', 'Wali Asuh', 'Wali Asrama', 'Tendik'] &&
+        data.aktif is bool &&
+        isOptString(data, 'refId', 80) &&
+        isOptString(data, 'photoUrl', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['schoolName', 'loginSchoolName', 'tahunAjaran', 'semester', 'appsScriptWebhookUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['schoolName', 'loginSchoolName', 'tahunAjaran', 'semester', 'appsScriptWebhookUrl', 'lastSyncedAt', 'seeded', 'updatedAt']) &&
+        data.schoolName is string && data.schoolName.size() <= 160 &&
+        data.loginSchoolName is string && data.loginSchoolName.size() <= 200 &&
+        data.tahunAjaran is string && data.tahunAjaran.size() <= 30 &&
+        data.semester in ['Ganjil', 'Genap'] &&
+        data.appsScriptWebhookUrl is string && data.appsScriptWebhookUrl.size() <= 500 &&
+        isOptString(data, 'lastSyncedAt', 60) &&
+        (!('seeded' in data) || data.seeded is bool) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSiswa(data, docId) {
+      return data.keys().hasAll(['id', 'nis', 'nama', 'jenisKelamin', 'jenjang', 'kelasId', 'waliAsuhIds', 'waliAsramaIds', 'qrCode', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nis', 'nisn', 'nama', 'jenisKelamin', 'jenjang', 'kelasId', 'noHp', 'noHpOrtu', 'namaOrtu', 'alamat', 'kamarAsrama', 'waliAsuhIds', 'waliAsramaIds', 'qrCode', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY', 'updatedAt']) &&
+        data.id == docId &&
+        data.nis is string && data.nis.size() <= 40 &&
+        isOptString(data, 'nisn', 40) &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        data.jenjang in ['SRD', 'SRMP', 'SRMA'] &&
+        data.kelasId is string && data.kelasId.size() <= 80 &&
+        isOptString(data, 'noHp', 30) &&
+        isOptString(data, 'noHpOrtu', 30) &&
+        isOptString(data, 'namaOrtu', 160) &&
+        isOptString(data, 'alamat', 400) &&
+        isOptString(data, 'kamarAsrama', 120) &&
+        isValidBoundedIdList(data.waliAsuhIds, 10) &&
+        isValidBoundedIdList(data.waliAsramaIds, 10) &&
+        data.qrCode is string && data.qrCode.size() <= 120 &&
+        isValidPhotoFields(data) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidGuru(data, docId) {
+      return data.keys().hasAll(['id', 'nama', 'jenisKelamin', 'jenjang', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nip', 'nama', 'jenisKelamin', 'jenjang', 'mapelUtama', 'noHp', 'email', 'alamat', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY', 'updatedAt']) &&
+        data.id == docId &&
+        isOptString(data, 'nip', 40) &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        data.jenjang in ['SRD', 'SRMP', 'SRMA', 'Semua'] &&
+        isOptString(data, 'mapelUtama', 120) &&
+        isOptString(data, 'noHp', 30) &&
+        isOptString(data, 'email', 160) &&
+        isOptString(data, 'alamat', 400) &&
+        isValidPhotoFields(data) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidWaliAsuh(data, docId) {
+      return data.keys().hasAll(['id', 'nama', 'jenisKelamin', 'jenjangBinaan', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nipId', 'nama', 'jenisKelamin', 'jenjangBinaan', 'kelompokAsuh', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY', 'updatedAt']) &&
+        data.id == docId &&
+        isOptString(data, 'nipId', 40) &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        data.jenjangBinaan in ['SRD', 'SRMP', 'SRMA', 'Semua'] &&
+        isOptString(data, 'kelompokAsuh', 120) &&
+        isOptString(data, 'noHp', 30) &&
+        isOptString(data, 'email', 160) &&
+        isValidPhotoFields(data) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidWaliAsrama(data, docId) {
+      return data.keys().hasAll(['id', 'nama', 'jenisKelamin', 'jenisAsrama', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nipId', 'nama', 'jenisKelamin', 'gedungAsrama', 'jenisAsrama', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY', 'updatedAt']) &&
+        data.id == docId &&
+        isOptString(data, 'nipId', 40) &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        isOptString(data, 'gedungAsrama', 120) &&
+        data.jenisAsrama in ['Putra', 'Putri'] &&
+        isOptString(data, 'noHp', 30) &&
+        isOptString(data, 'email', 160) &&
+        isValidPhotoFields(data) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidTendik(data, docId) {
+      return data.keys().hasAll(['id', 'nama', 'jenisKelamin', 'jabatan', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'nipId', 'nama', 'jenisKelamin', 'jabatan', 'unitKerja', 'noHp', 'email', 'photoUrl', 'photoZoom', 'photoOffsetX', 'photoOffsetY', 'updatedAt']) &&
+        data.id == docId &&
+        isOptString(data, 'nipId', 40) &&
+        data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160 &&
+        data.jenisKelamin in ['L', 'P'] &&
+        data.jabatan is string && data.jabatan.size() <= 120 &&
+        isOptString(data, 'unitKerja', 120) &&
+        isOptString(data, 'noHp', 30) &&
+        isOptString(data, 'email', 160) &&
+        isValidPhotoFields(data) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidKelas(data, docId) {
+      return data.keys().hasAll(['id', 'namaKelas', 'jenjang', 'tingkat', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'namaKelas', 'jenjang', 'tingkat', 'ruang', 'waliKelasId', 'updatedAt']) &&
+        data.id == docId &&
+        data.namaKelas is string && data.namaKelas.size() >= 1 && data.namaKelas.size() <= 80 &&
+        data.jenjang in ['SRD', 'SRMP', 'SRMA'] &&
+        data.tingkat is number && data.tingkat >= 1 && data.tingkat <= 12 &&
+        isOptString(data, 'ruang', 60) &&
+        isOptString(data, 'waliKelasId', 80) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMapel(data, docId) {
+      return data.keys().hasAll(['id', 'kodeMapel', 'namaMapel', 'jenjang', 'tingkat', 'jumlahJP', 'kelompok', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'kodeMapel', 'namaMapel', 'jenjang', 'tingkat', 'jumlahJP', 'kelompok', 'updatedAt']) &&
+        data.id == docId &&
+        data.kodeMapel is string && data.kodeMapel.size() <= 40 &&
+        data.namaMapel is string && data.namaMapel.size() >= 1 && data.namaMapel.size() <= 120 &&
+        data.jenjang in ['SRD', 'SRMP', 'SRMA'] &&
+        data.tingkat is number && data.tingkat >= 1 && data.tingkat <= 12 &&
+        data.jumlahJP is number && data.jumlahJP >= 1 && data.jumlahJP <= 20 &&
+        data.kelompok in ['Wajib', 'Pilihan', 'Keasramaan'] &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidJadwal(data, docId) {
+      return data.keys().hasAll(['id', 'hari', 'jamKe', 'waktuMulai', 'waktuSelesai', 'kelasId', 'mapelId', 'guruId', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'hari', 'jamKe', 'waktuMulai', 'waktuSelesai', 'kelasId', 'mapelId', 'guruId', 'ruang', 'updatedAt']) &&
+        data.id == docId &&
+        data.hari in ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'] &&
+        data.jamKe is string && data.jamKe.size() <= 30 &&
+        data.waktuMulai is string && data.waktuMulai.size() <= 10 &&
+        data.waktuSelesai is string && data.waktuSelesai.size() <= 10 &&
+        data.kelasId is string && data.kelasId.size() <= 80 &&
+        data.mapelId is string && data.mapelId.size() <= 80 &&
+        data.guruId is string && data.guruId.size() <= 80 &&
+        isOptString(data, 'ruang', 60) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPresensiQR(data, docId) {
+      return data.keys().hasAll(['id', 'tanggal', 'jadwalId', 'siswaId', 'status', 'waktuScan', 'scannedByUserId', 'scannedByNama', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tanggal', 'jadwalId', 'siswaId', 'status', 'waktuScan', 'scannedByUserId', 'scannedByNama', 'updatedAt']) &&
+        data.id == docId &&
+        data.tanggal is string && data.tanggal.size() <= 20 &&
+        data.jadwalId is string && data.jadwalId.size() <= 80 &&
+        data.siswaId is string && data.siswaId.size() <= 80 &&
+        data.status in ['Hadir', 'Sakit', 'Izin', 'Alpa'] &&
+        data.waktuScan is string && data.waktuScan.size() <= 30 &&
+        data.scannedByUserId is string && data.scannedByUserId.size() <= 160 &&
+        data.scannedByUserId == userEmail() &&
+        data.scannedByNama is string && data.scannedByNama.size() <= 160 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSesiScan(data, docId) {
+      return data.keys().hasAll(['id', 'tanggal', 'jadwalId', 'sudahScan', 'waktuScanPertama', 'guruUserId', 'guruNama', 'totalSiswaScan', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tanggal', 'jadwalId', 'sudahScan', 'waktuScanPertama', 'guruUserId', 'guruNama', 'totalSiswaScan', 'updatedAt']) &&
+        data.id == docId &&
+        data.tanggal is string && data.tanggal.size() <= 20 &&
+        data.jadwalId is string && data.jadwalId.size() <= 80 &&
+        data.sudahScan is bool &&
+        data.waktuScanPertama is string && data.waktuScanPertama.size() <= 30 &&
+        data.guruUserId is string && data.guruUserId.size() <= 160 &&
+        data.guruUserId == userEmail() &&
+        data.guruNama is string && data.guruNama.size() <= 160 &&
+        data.totalSiswaScan is number && data.totalSiswaScan >= 0 && data.totalSiswaScan <= 1000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStatusAsrama(data, docId) {
+      return data.keys().hasAll(['id', 'siswaId', 'tanggal', 'status', 'sudahKembali', 'updatedByUserId', 'updatedByNama', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'siswaId', 'tanggal', 'status', 'tanggalMulai', 'tanggalSelesai', 'catatan', 'tindakLanjutWali', 'suratDocumentId', 'suratNamaFile', 'sudahKembali', 'tanggalKembaliAktual', 'updatedByUserId', 'updatedByNama', 'updatedAt']) &&
+        data.id == docId &&
+        data.siswaId is string && data.siswaId.size() <= 80 &&
+        data.tanggal is string && data.tanggal.size() <= 20 &&
+        data.status in ['Di Asrama', 'Pulang', 'Sakit (Pulang ke Rumah)', 'Sakit di Asrama'] &&
+        isOptString(data, 'tanggalMulai', 20) &&
+        isOptString(data, 'tanggalSelesai', 20) &&
+        isOptString(data, 'catatan', 1000) &&
+        isOptString(data, 'tindakLanjutWali', 1000) &&
+        isOptString(data, 'suratDocumentId', 80) &&
+        isOptString(data, 'suratNamaFile', 200) &&
+        data.sudahKembali is bool &&
+        isOptString(data, 'tanggalKembaliAktual', 20) &&
+        data.updatedByUserId is string && data.updatedByUserId.size() <= 160 &&
+        data.updatedByUserId == userEmail() &&
+        data.updatedByNama is string && data.updatedByNama.size() <= 160 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDataHaid(data, docId) {
+      return data.keys().hasAll(['id', 'siswaId', 'tanggalMulai', 'status', 'updatedByUserId', 'updatedByNama', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'siswaId', 'tanggalMulai', 'tanggalSelesai', 'status', 'catatan', 'updatedByUserId', 'updatedByNama', 'updatedAt']) &&
+        data.id == docId &&
+        data.siswaId is string && data.siswaId.size() <= 80 &&
+        data.tanggalMulai is string && data.tanggalMulai.size() <= 20 &&
+        isOptString(data, 'tanggalSelesai', 20) &&
+        data.status in ['Sedang Haid', 'Selesai'] &&
+        isOptString(data, 'catatan', 600) &&
+        data.updatedByUserId is string && data.updatedByUserId.size() <= 160 &&
+        data.updatedByUserId == userEmail() &&
+        data.updatedByNama is string && data.updatedByNama.size() <= 160 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDocument(data, docId) {
+      return data.keys().hasAll(['id', 'filename', 'mimeType', 'sizeBytes', 'dataUrl', 'uploadedBy', 'uploadedAt']) &&
+        data.keys().hasOnly(['id', 'filename', 'mimeType', 'sizeBytes', 'dataUrl', 'uploadedBy', 'uploadedAt']) &&
+        data.id == docId &&
+        data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 200 &&
+        data.mimeType in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] &&
+        data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 665600 &&
+        data.dataUrl is string && data.dataUrl.size() >= 10 && data.dataUrl.size() <= 900000 &&
+        data.uploadedBy is string && data.uploadedBy.size() <= 160 &&
+        data.uploadedBy == userEmail() &&
+        data.uploadedAt == request.time;
+    }
+
+    // ── COLLECTIONS ───────────────────────────────────────────────
+
+    // 1. Google Account Allowlist (PII isolated: self-get or Admin only)
+    match /akunPengguna/{email} {
+      allow get: if isValidEmail(email) && (isAdmin() || (isVerified() && email == userEmail()));
+      allow list: if isAdmin();
+      allow create: if isValidEmail(email) &&
+        isValidAkunPengguna(incoming(), email) &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (isBootstrapAdmin() && email == userEmail() && incoming().role == 'Admin' && incoming().aktif == true)
+        );
+      allow update: if isValidEmail(email) &&
+        isValidAkunPengguna(incoming(), email) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().email == existing().email &&
+        (
+          (email == 'kurniaandoko6@gmail.com' && incoming().role == 'Admin' && incoming().aktif == true && isAdmin()) ||
+          (email != 'kurniaandoko6@gmail.com' && isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['namaLengkap', 'role', 'refId', 'aktif', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidEmail(email) && isAdmin() && email != 'kurniaandoko6@gmail.com';
+    }
+
+    // 2. Global School Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isRegisteredUser();
+      allow create: if isValidId(settingId) && isValidSettings(incoming()) && isAdmin();
+      allow update: if isValidId(settingId) &&
+        isValidSettings(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['schoolName', 'loginSchoolName', 'tahunAjaran', 'semester', 'appsScriptWebhookUrl', 'lastSyncedAt', 'seeded', 'updatedAt']);
+    }
+
+    // 3. Master Data (Admin write, Registered staff read)
+    match /siswa/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidSiswa(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidSiswa(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /guru/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidGuru(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidGuru(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /waliAsuh/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidWaliAsuh(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidWaliAsuh(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /waliAsrama/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidWaliAsrama(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidWaliAsrama(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /tendik/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidTendik(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidTendik(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /kelas/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidKelas(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidKelas(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /mapel/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidMapel(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidMapel(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /jadwal/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidJadwal(incoming(), docId) && isAdmin();
+      allow update: if isValidId(docId) && isValidJadwal(incoming(), docId) && isAdmin() && incoming().id == existing().id;
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 4. Presensi QR & Sesi Scan Jadwal (Guru/Admin write)
+    match /presensiQR/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidPresensiQR(incoming(), docId) && isGuruOrAdmin();
+      allow update: if isValidId(docId) && isValidPresensiQR(incoming(), docId) && isGuruOrAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'waktuScan', 'scannedByUserId', 'scannedByNama', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /sesiScan/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) && isValidSesiScan(incoming(), docId) && isGuruOrAdmin();
+      allow update: if isValidId(docId) && isValidSesiScan(incoming(), docId) && isGuruOrAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sudahScan', 'waktuScanPertama', 'guruUserId', 'guruNama', 'totalSiswaScan', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 5. Dormitory Status & Female Haid (Wali Asuh / Wali Asrama / Admin write)
+    match /statusAsrama/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) &&
+        isValidStatusAsrama(incoming(), docId) &&
+        isWaliOrAdmin() &&
+        exists(/databases/$(database)/documents/siswa/$(incoming().siswaId));
+      allow update: if isValidId(docId) && isValidStatusAsrama(incoming(), docId) && isWaliOrAdmin() &&
+        incoming().id == existing().id &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['sudahKembali', 'tanggalKembaliAktual', 'tindakLanjutWali', 'catatan', 'updatedByUserId', 'updatedByNama', 'updatedAt'])
+        );
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /dataHaid/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isRegisteredUser();
+      allow create: if isValidId(docId) &&
+        isValidDataHaid(incoming(), docId) &&
+        isWaliOrAdmin() &&
+        exists(/databases/$(database)/documents/siswa/$(incoming().siswaId)) &&
+        get(/databases/$(database)/documents/siswa/$(incoming().siswaId)).data.jenisKelamin == 'P';
+      allow update: if isValidId(docId) && isValidDataHaid(incoming(), docId) && isWaliOrAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['tanggalSelesai', 'status', 'catatan', 'updatedByUserId', 'updatedByNama', 'updatedAt']);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 6. Uploaded Surat Documents (single-get only for registered users, Wali/Admin create)
+    match /documents/{docId} {
+      allow get: if isValidId(docId) && isRegisteredUser();
+      allow list: if isAdmin();
+      allow create: if isValidId(docId) && isValidDocument(incoming(), docId) && isWaliOrAdmin();
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+  }
+}

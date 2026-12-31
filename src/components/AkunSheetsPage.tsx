@@ -1,13 +1,23 @@
-import { useState } from 'react';
-import { Check, Copy, Download, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Database,
+  Download,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { apiFetch } from '../api';
+import { BOOTSTRAP_ADMIN_EMAIL } from '../firebase';
+import { seedInitialSchoolData } from '../services/firestoreApi';
 import type {
   AkunPengguna,
   AppSettings,
   BootstrapPayload,
   UserRole,
 } from '../types';
-import { APPS_SCRIPT_CODE_GS } from '../utils/appsScriptTemplate';
 import { downloadCsv } from '../utils/whatsapp';
 import { useDialog } from './ConfirmContext';
 import { Modal } from './Modal';
@@ -20,20 +30,44 @@ interface AkunSheetsPageProps {
 export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
   const { askConfirm, notify } = useDialog();
   const [tab, setTab] = useState<'akun' | 'script'>('akun');
+  const [scriptFile, setScriptFile] = useState<'code' | 'index'>('code');
+  const [scriptFiles, setScriptFiles] = useState<{ codeGs: string; indexHtml: string } | null>(null);
+  const [loadingFiles, setLoadingFiles] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
-    username: '',
+    email: '',
     namaLengkap: '',
     role: 'Guru' as UserRole,
-    password: '',
   });
   const [webhookUrl, setWebhookUrl] = useState(data.settings.appsScriptWebhookUrl || '');
   const [tahunAjaran, setTahunAjaran] = useState(data.settings.tahunAjaran || '2026/2027');
   const [semester, setSemester] = useState<'Ganjil' | 'Genap'>(data.settings.semester || 'Genap');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'code' | 'index' | null>(null);
   const [syncMsg, setSyncMsg] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'script' || scriptFiles) return;
+    let active = true;
+    setLoadingFiles(true);
+    apiFetch<{ codeGs: string; indexHtml: string }>('/api/apps-script/files')
+      .then((res) => {
+        if (active) setScriptFiles(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat kode Apps Script.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingFiles(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, scriptFiles]);
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,44 +79,91 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
         body: JSON.stringify(form),
       });
       setModalOpen(false);
-      setForm({ username: '', namaLengkap: '', role: 'Guru', password: '' });
+      setForm({ email: '', namaLengkap: '', role: 'Guru' });
+      notify('Akun Google berhasil didaftarkan.', 'ok');
       onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat akun.');
+      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan akun Google.');
     } finally {
       setSaving(false);
     }
   };
 
   const toggleActive = async (a: AkunPengguna) => {
-    await apiFetch(`/api/akun/${a.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ aktif: !a.aktif }),
-    });
-    onRefresh();
+    const email = a.email || a.username;
+    if (email === BOOTSTRAP_ADMIN_EMAIL) return;
+    try {
+      await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ aktif: !a.aktif }),
+      });
+      onRefresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal mengubah status akun.', 'err');
+    }
+  };
+
+  const handleChangeRole = async (a: AkunPengguna, role: UserRole) => {
+    const email = a.email || a.username;
+    if (email === BOOTSTRAP_ADMIN_EMAIL) return;
+    try {
+      await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ role }),
+      });
+      notify(`Peran ${email} diperbarui menjadi ${role}.`, 'ok');
+      onRefresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal mengubah peran.', 'err');
+    }
+  };
+
+  const handleSeedData = async () => {
+    const ok = await askConfirm(
+      'Muat data awal contoh (Guru, Wali Asuh, Wali Asrama, Tendik, Kelas, Mapel, Jadwal, dan Siswa) untuk SRT 2 Kota Lhokseumawe ke Firebase Firestore?',
+      { title: 'Muat Data Awal Contoh', confirmLabel: 'Muat Data' }
+    );
+    if (!ok) return;
+    setSeeding(true);
+    try {
+      await seedInitialSchoolData();
+      notify('Data awal SRT 2 Kota Lhokseumawe berhasil dimuat.', 'ok');
+      onRefresh();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Gagal memuat data awal.', 'err');
+    } finally {
+      setSeeding(false);
+    }
   };
 
   const handleExportAkun = () => {
     downloadCsv(
-      'AkunPengguna_SHA256.csv',
-      ['id', 'username', 'passwordHash', 'namaLengkap', 'role', 'refId', 'aktif', 'createdAt'],
-      data.akun.map((a) => [
-        a.id,
-        a.username,
-        a.passwordHash || '',
-        a.namaLengkap,
-        a.role,
-        a.refId || '',
-        a.aktif,
-        a.createdAt,
-      ])
+      'AkunPengguna_Google.csv',
+      ['email', 'namaLengkap', 'role', 'aktif', 'createdAt'],
+      data.akun.map((a) => [a.email || a.username, a.namaLengkap, a.role, a.aktif, a.createdAt])
     );
   };
 
-  const handleCopyCode = async () => {
-    await navigator.clipboard.writeText(APPS_SCRIPT_CODE_GS);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyCode = async (kind: 'code' | 'index') => {
+    const content = kind === 'code' ? scriptFiles?.codeGs || '' : scriptFiles?.indexHtml || '';
+    if (!content) return;
+    await navigator.clipboard.writeText(content);
+    setCopied(kind);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const handleDownloadFile = (kind: 'code' | 'index') => {
+    const content = kind === 'code' ? scriptFiles?.codeGs || '' : scriptFiles?.indexHtml || '';
+    if (!content) return;
+    const filename = kind === 'code' ? 'Code.gs' : 'Index.html';
+    const mime = kind === 'code' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -127,21 +208,34 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">
-            Akun Pengguna & Integrasi Apps Script
+            Akun Google Terdaftar &amp; Apps Script
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Kelola kredensial SHA-256 (skema tab AkunPengguna), pembatasan peran menu, serta skrip Google Apps Script siap pakai.
+            Hanya akun Google yang didaftarkan di bawah ini yang dapat masuk ke SRT-DiHatiKu. Akun utama{' '}
+            <span className="font-mono font-semibold text-[#0B2545]">{BOOTSTRAP_ADMIN_EMAIL}</span>{' '}
+            ditetapkan permanen sebagai Admin.
           </p>
         </div>
         {tab === 'akun' && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {data.siswa.length === 0 && data.guru.length === 0 && (
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={handleSeedData}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#C99A2E] hover:bg-[#b88b26] text-white rounded-lg disabled:opacity-60 cursor-pointer"
+              >
+                <Database className="w-3.5 h-3.5" />
+                {seeding ? 'Memuat...' : 'Muat Data Awal Contoh'}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportAkun}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded-lg cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Ekspor AkunPengguna CSV
+              Ekspor CSV
             </button>
             <button
               type="button"
@@ -152,7 +246,7 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#0B2545] hover:bg-[#10325C] text-white rounded-lg cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Tambah Akun
+              Daftarkan Akun Google
             </button>
           </div>
         )}
@@ -166,7 +260,7 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             tab === 'akun' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
           }`}
         >
-          Tab AkunPengguna (SHA-256)
+          Akun Google Terdaftar
         </button>
         <button
           type="button"
@@ -175,7 +269,7 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             tab === 'script' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
           }`}
         >
-          Kode Apps Script (Code.gs) & Sinkron Sheets
+          Apps Script (Code.gs &amp; Index.html)
         </button>
       </div>
 
@@ -185,61 +279,89 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[12px] font-semibold text-slate-600">
-                  <th className="py-3 px-4 whitespace-nowrap">Username</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Email Google</th>
                   <th className="py-3 px-4 whitespace-nowrap">Nama Lengkap</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Peran</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Hash Password (SHA-256)</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Peran Akses</th>
                   <th className="py-3 px-4 whitespace-nowrap">Status</th>
                   <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-[13px]">
-                {data.akun.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono text-xs font-medium text-slate-900 whitespace-nowrap">
-                      {a.username}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">{a.namaLengkap}</td>
-                    <td className="py-3 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">
-                      {a.role}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500 max-w-[260px] truncate" title={a.passwordHash}>
-                      {a.passwordHash || '-'}
-                    </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => toggleActive(a)}
-                        className={`text-xs font-semibold cursor-pointer ${
-                          a.aktif ? 'text-emerald-700' : 'text-red-700'
-                        }`}
-                      >
-                        {a.aktif ? 'Aktif' : 'Nonaktif'}
-                      </button>
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {a.id !== data.user.id && (
+                {data.akun.map((a) => {
+                  const email = a.email || a.username;
+                  const isRoot = email === BOOTSTRAP_ADMIN_EMAIL;
+                  return (
+                    <tr key={email} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4 font-mono text-xs font-medium text-slate-900 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span>{email}</span>
+                          {isRoot && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-sans font-semibold bg-[#0B2545]/10 text-[#0B2545] rounded-full">
+                              <ShieldCheck className="w-3 h-3 text-[#C99A2E]" />
+                              Admin Utama
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">{a.namaLengkap}</td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {isRoot ? (
+                          <span className="text-xs font-semibold text-[#0B2545]">Admin</span>
+                        ) : (
+                          <select
+                            value={a.role}
+                            onChange={(e) => handleChangeRole(a, e.target.value as UserRole)}
+                            className="px-2.5 py-1 text-xs border border-slate-300 rounded-md bg-white text-slate-700"
+                          >
+                            <option value="Admin">Admin</option>
+                            <option value="Guru">Guru</option>
+                            <option value="Wali Asuh">Wali Asuh</option>
+                            <option value="Wali Asrama">Wali Asrama</option>
+                            <option value="Tendik">Tendik</option>
+                          </select>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={async () => {
-                            const ok = await askConfirm(`Hapus akun "${a.username}"?`, {
-                              title: 'Hapus Akun',
-                              confirmLabel: 'Hapus',
-                              danger: true,
-                            });
-                            if (!ok) return;
-                            await apiFetch(`/api/akun/${a.id}`, { method: 'DELETE' });
-                            notify(`Akun "${a.username}" berhasil dihapus.`, 'ok');
-                            onRefresh();
-                          }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                          disabled={isRoot}
+                          onClick={() => toggleActive(a)}
+                          className={`text-xs font-semibold ${
+                            isRoot ? 'cursor-default text-emerald-700' : 'cursor-pointer'
+                          } ${a.aktif ? 'text-emerald-700' : 'text-red-700'}`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          {a.aktif ? 'Aktif' : 'Nonaktif'}
                         </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {!isRoot && email !== (data.user.email || data.user.username) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await askConfirm(
+                                `Hapus akses akun Google "${email}"?`,
+                                {
+                                  title: 'Hapus Akun Google',
+                                  confirmLabel: 'Hapus',
+                                  danger: true,
+                                }
+                              );
+                              if (!ok) return;
+                              await apiFetch(`/api/akun/${encodeURIComponent(email)}`, {
+                                method: 'DELETE',
+                              });
+                              notify(`Akun "${email}" berhasil dihapus.`, 'ok');
+                              onRefresh();
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -303,49 +425,119 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
             {error && <p className="text-xs text-red-700">{error}</p>}
           </form>
 
-          {/* Code.gs Box */}
+          {/* Panduan Pasang */}
+          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 text-xs text-slate-700 space-y-1.5">
+            <p className="font-display font-bold text-[#0B2545] text-sm">
+              Langkah Pasang di Google Apps Script
+            </p>
+            <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+              <li>Buka Google Sheets baru di <span className="font-mono">sheets.new</span>, lalu klik <strong>Ekstensi &gt; Apps Script</strong>.</li>
+              <li>Salin seluruh isi tab <strong>Code.gs</strong> di bawah dan tempel menggantikan isi <span className="font-mono">Code.gs</span> di editor Apps Script.</li>
+              <li>Klik tombol <strong>(+) &gt; HTML</strong> di panel <em>Files</em>, beri nama persis <span className="font-mono font-semibold">Index</span>, lalu tempel isi tab <strong>Index.html</strong>.</li>
+              <li>Pilih fungsi <span className="font-mono font-semibold">setupSheets</span> di toolbar atas dan klik <strong>Run</strong> (izinkan akses Sheets &amp; Drive).</li>
+              <li>Klik <strong>Deploy &gt; New deployment &gt; Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>).</li>
+            </ol>
+          </div>
+
+          {/* Code.gs & Index.html Box */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div>
-                <h2 className="font-display font-bold text-sm text-slate-900">
-                  Kode Google Apps Script (Code.gs)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Sudah mencakup pembuatan otomatis 13 tab Google Sheets & fungsi login SHA-256 tab AkunPengguna.
-                </p>
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
+              <div className="inline-flex items-center gap-1 p-1 bg-slate-200/80 rounded-lg self-start">
+                <button
+                  type="button"
+                  onClick={() => setScriptFile('code')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                    scriptFile === 'code' ? 'bg-white text-[#0B2545] shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Code.gs
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScriptFile('index')}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
+                    scriptFile === 'index' ? 'bg-white text-[#0B2545] shadow-sm' : 'text-slate-600'
+                  }`}
+                >
+                  Index.html
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyCode}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? 'Disalin' : 'Salin Code.gs'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={loadingFiles || !scriptFiles}
+                  onClick={() => handleDownloadFile(scriptFile)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Unduh {scriptFile === 'code' ? 'Code.gs' : 'Index.html'}
+                </button>
+                <button
+                  type="button"
+                  disabled={loadingFiles || !scriptFiles}
+                  onClick={() => handleCopyCode(scriptFile)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#0B2545] text-white rounded-lg hover:bg-[#10325C] disabled:opacity-50 cursor-pointer"
+                >
+                  {copied === scriptFile ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-300" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copied === scriptFile
+                    ? 'Disalin'
+                    : `Salin ${scriptFile === 'code' ? 'Code.gs' : 'Index.html'}`}
+                </button>
+              </div>
             </div>
-            <pre className="p-4 text-[11px] font-mono bg-[#071930] text-sky-100 overflow-x-auto max-h-[420px] leading-relaxed">
-              {APPS_SCRIPT_CODE_GS}
+            <pre className="p-4 text-[11px] font-mono bg-[#071930] text-sky-100 overflow-x-auto max-h-[460px] leading-relaxed">
+              {loadingFiles
+                ? 'Memuat berkas Apps Script...'
+                : scriptFile === 'code'
+                ? scriptFiles?.codeGs || 'Berkas Code.gs belum tersedia.'
+                : scriptFiles?.indexHtml || 'Berkas Index.html belum tersedia.'}
             </pre>
           </div>
         </div>
       )}
 
-      {/* Add Account Modal */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Tambah Akun Pengguna Baru">
+      {/* Add Google Account Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Daftarkan Akun Google Baru"
+      >
         <form onSubmit={handleCreateAccount} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Username *</label>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Email Akun Google *
+              </label>
               <input
-                type="text"
+                type="email"
                 required
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value })}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="contoh@gmail.com"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Peran *</label>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Nama Lengkap *
+              </label>
+              <input
+                type="text"
+                required
+                value={form.namaLengkap}
+                onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
+                placeholder="Nama lengkap guru / wali asuh / staf"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Peran Akses *
+              </label>
               <select
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
@@ -358,38 +550,29 @@ export function AkunSheetsPage({ data, onRefresh }: AkunSheetsPageProps) {
                 <option value="Tendik">Tendik</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap *</label>
-              <input
-                type="text"
-                required
-                value={form.namaLengkap}
-                onChange={(e) => setForm({ ...form, namaLengkap: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Password Awal (otomatis di-hash SHA-256) *
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Minimal 6 karakter"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
-            </div>
           </div>
-          {error && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">{error}</div>}
+          <p className="text-[11px] text-slate-500">
+            Pengguna cukup menekan tombol <strong>Masuk dengan Akun Google</strong> menggunakan email ini — tidak perlu membuat kata sandi terpisah.
+          </p>
+          {error && (
+            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              {error}
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 text-xs border border-slate-300 rounded-lg cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="px-4 py-2 text-xs border border-slate-300 rounded-lg cursor-pointer"
+            >
               Batal
             </button>
-            <button type="submit" disabled={saving} className="px-5 py-2 text-xs font-semibold text-white bg-[#0B2545] hover:bg-[#10325C] rounded-lg cursor-pointer">
-              Simpan Akun
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 text-xs font-semibold text-white bg-[#0B2545] hover:bg-[#10325C] rounded-lg cursor-pointer"
+            >
+              {saving ? 'Menyimpan...' : 'Daftarkan Akun'}
             </button>
           </div>
         </form>
