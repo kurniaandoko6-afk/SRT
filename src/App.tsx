@@ -23,6 +23,7 @@ import { auth } from './firebase';
 import { apiFetch } from './api';
 import {
   loadBootstrapData,
+  parseReadableError,
   setCurrentSessionUser,
   verifyRegisteredGoogleUser,
 } from './services/firestoreApi';
@@ -30,7 +31,6 @@ import {
   ROLE_ALLOWED_PAGES,
   type BootstrapPayload,
   type PageKey,
-  type SessionUser,
 } from './types';
 import { daysDifferenceFromToday } from './utils/whatsapp';
 import { AkunSheetsPage } from './components/AkunSheetsPage';
@@ -72,6 +72,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
+  const [verifying, setVerifying] = useState(false);
   const [authError, setAuthError] = useState('');
   const [deniedEmail, setDeniedEmail] = useState('');
   const [loginSchoolName] = useState(
@@ -86,27 +87,31 @@ export default function App() {
       if (!fbUser) {
         setCurrentSessionUser(null);
         setData(null);
+        setVerifying(false);
         setAuthChecking(false);
         return;
       }
+      setVerifying(true);
+      setAuthError('');
+      setDeniedEmail('');
       try {
         const session = await verifyRegisteredGoogleUser(fbUser);
         const payload = await loadBootstrapData(session);
-        setAuthError('');
-        setDeniedEmail('');
         setData(payload);
+        setActivePage('beranda');
       } catch (err) {
         const code = (err as { code?: string })?.code || '';
         if (code === 'NOT_REGISTERED' || code === 'INACTIVE') {
           setDeniedEmail(fbUser.email || '');
           setAuthError(err instanceof Error ? err.message : 'Akun Google Anda belum terdaftar.');
         } else {
-          setAuthError(err instanceof Error ? err.message : 'Gagal memverifikasi akun Google.');
+          setAuthError(parseReadableError(err, 'Gagal memverifikasi akun Google.'));
         }
         setCurrentSessionUser(null);
         setData(null);
         await signOut(auth).catch(() => undefined);
       } finally {
+        setVerifying(false);
         setAuthChecking(false);
       }
     });
@@ -123,13 +128,6 @@ export default function App() {
       await signOut(auth).catch(() => undefined);
     }
   }, []);
-
-  const handleAuthenticated = (_user: SessionUser, payload: BootstrapPayload) => {
-    setAuthError('');
-    setDeniedEmail('');
-    setData(payload);
-    setActivePage('beranda');
-  };
 
   const handleLogout = async () => {
     setCurrentSessionUser(null);
@@ -187,7 +185,7 @@ export default function App() {
         loginSchoolName={loginSchoolName}
         initialError={authError}
         deniedEmail={deniedEmail}
-        onAuthenticated={handleAuthenticated}
+        verifying={verifying}
         onClearDenied={() => {
           setAuthError('');
           setDeniedEmail('');

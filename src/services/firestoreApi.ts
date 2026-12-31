@@ -125,6 +125,7 @@ function docToAkun(id: string, data: Record<string, unknown>): AkunPengguna {
 }
 
 let activeSession: SessionUser | null = null;
+const verifyInFlight = new Map<string, Promise<SessionUser>>();
 
 export function setCurrentSessionUser(user: SessionUser | null) {
   activeSession = user;
@@ -134,11 +135,33 @@ export function getCurrentSessionUser(): SessionUser | null {
   return activeSession;
 }
 
-export async function verifyRegisteredGoogleUser(user: User): Promise<SessionUser> {
-  const email = normalizeEmail(user.email || '');
-  if (!email || !user.emailVerified) {
-    throw new Error('Akun Google Anda belum terverifikasi. Gunakan akun Google yang valid.');
+export function parseReadableError(err: unknown, fallback = 'Terjadi kesalahan.'): string {
+  if (!(err instanceof Error)) return fallback;
+  try {
+    const parsed = JSON.parse(err.message);
+    if (parsed && typeof parsed.error === 'string') {
+      if (parsed.error.includes('Missing or insufficient permissions')) {
+        return `Akses database ditolak pada "${parsed.path || 'data'}". Pastikan akun Google Anda sudah terdaftar, aktif, dan aturan Firebase sudah diperbarui.`;
+      }
+      return parsed.error;
+    }
+  } catch {
+    // Plain error message
   }
+  return err.message || fallback;
+}
+
+async function runVerifyRegisteredGoogleUser(user: User): Promise<SessionUser> {
+  const email = normalizeEmail(user.email || '');
+  if (!email) {
+    throw new Error('Akun Google tidak memiliki alamat email yang valid.');
+  }
+  if (!user.emailVerified) {
+    throw new Error('Akun Google Anda belum terverifikasi. Gunakan akun Google resmi yang terverifikasi.');
+  }
+
+  // Pastikan token autentikasi terbaru sudah terpasang sebelum membaca Firestore
+  await user.getIdToken();
 
   const ref = doc(db, 'akunPengguna', email);
   const isRootAdmin = email === BOOTSTRAP_ADMIN_EMAIL;
@@ -159,18 +182,19 @@ export async function verifyRegisteredGoogleUser(user: User): Promise<SessionUse
           role: 'Admin',
           aktif: true,
           updatedAt: serverTimestamp(),
-        });
+        }).catch(() => undefined);
       }
       const role: UserRole = isRootAdmin
         ? 'Admin'
         : VALID_ROLES.includes(data.role as UserRole)
         ? (data.role as UserRole)
         : 'Guru';
+      const rawName = str(data.namaLengkap || user.displayName || email, 120);
       const session: SessionUser = {
         id: email,
         email,
         username: email,
-        namaLengkap: str(data.namaLengkap || user.displayName || email, 120),
+        namaLengkap: rawName.length >= 2 ? rawName : 'Administrator SRT 2',
         role,
         refId: typeof data.refId === 'string' ? data.refId : undefined,
         photoUrl: user.photoURL || (typeof data.photoUrl === 'string' ? data.photoUrl : undefined),
@@ -180,16 +204,25 @@ export async function verifyRegisteredGoogleUser(user: User): Promise<SessionUse
     }
 
     if (isRootAdmin) {
-      const displayName = str(user.displayName || 'Administrator SRT 2', 120);
-      await setDoc(ref, {
-        email,
-        namaLengkap: displayName,
-        role: 'Admin',
-        aktif: true,
-        photoUrl: str(user.photoURL || '', 500),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      const rawName = str(user.displayName || 'Administrator SRT 2', 120);
+      const displayName = rawName.length >= 2 ? rawName : 'Administrator SRT 2';
+      try {
+        await setDoc(ref, {
+          email,
+          namaLengkap: displayName,
+          role: 'Admin',
+          aktif: true,
+          photoUrl: str(user.photoURL || '', 500),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (writeErr) {
+        // Jika gagal karena penulisan paralel, cek apakah dokumen sudah terbuat
+        const retrySnap = await getDoc(ref).catch(() => null);
+        if (!retrySnap || !retrySnap.exists()) {
+          throw writeErr;
+        }
+      }
       const session: SessionUser = {
         id: email,
         email,
@@ -210,12 +243,25 @@ export async function verifyRegisteredGoogleUser(user: User): Promise<SessionUse
   } catch (err) {
     if (
       err instanceof Error &&
-      ('code' in err && ((err as { code?: string }).code === 'NOT_REGISTERED' || (err as { code?: string }).code === 'INACTIVE'))
+      'code' in err &&
+      ((err as { code?: string }).code === 'NOT_REGISTERED' ||
+        (err as { code?: string }).code === 'INACTIVE')
     ) {
       throw err;
     }
     handleFirestoreError(err, OperationType.GET, `akunPengguna/${email}`);
   }
+}
+
+export function verifyRegisteredGoogleUser(user: User): Promise<SessionUser> {
+  const key = normalizeEmail(user.email || user.uid);
+  const existing = verifyInFlight.get(key);
+  if (existing) return existing;
+  const promise = runVerifyRegisteredGoogleUser(user).finally(() => {
+    verifyInFlight.delete(key);
+  });
+  verifyInFlight.set(key, promise);
+  return promise;
 }
 
 async function listCollection<T>(colName: string, maxRows = 300): Promise<T[]> {
@@ -254,7 +300,7 @@ export async function loadBootstrapData(user: SessionUser): Promise<BootstrapPay
         ...DEFAULT_SETTINGS,
         seeded: false,
         updatedAt: serverTimestamp(),
-      });
+      }).catch(() => undefined);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, 'settings/main');

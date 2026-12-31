@@ -1,65 +1,68 @@
 import { useState } from 'react';
-import { signInWithPopup, signOut } from 'firebase/auth';
+import { signInWithPopup } from 'firebase/auth';
 import { LogOut, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { auth, googleProvider } from '../firebase';
-import {
-  loadBootstrapData,
-  setCurrentSessionUser,
-  verifyRegisteredGoogleUser,
-} from '../services/firestoreApi';
-import type { BootstrapPayload, SessionUser } from '../types';
+import { parseReadableError } from '../services/firestoreApi';
 
 interface LoginViewProps {
   loginSchoolName: string;
   initialError?: string;
   deniedEmail?: string;
-  onAuthenticated: (user: SessionUser, data: BootstrapPayload) => void;
+  verifying?: boolean;
   onClearDenied?: () => void;
+}
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Domain "${host}" belum diizinkan untuk Login Google di Firebase. Buka Firebase Console > Authentication > Settings > Authorized domains, lalu tambahkan "${host}".`;
+    case 'auth/popup-blocked':
+      return 'Jendela popup Login Google diblokir oleh browser. Izinkan popup untuk situs ini lalu tekan tombol lagi.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Login Google dibatalkan. Silakan tekan tombol lagi untuk masuk.';
+    case 'auth/operation-not-allowed':
+      return 'Login Google belum diaktifkan pada proyek Firebase ini (Authentication > Sign-in method > Google).';
+    case 'auth/account-exists-with-different-credential':
+      return 'Email ini sudah terdaftar menggunakan metode login berbeda di Firebase. Gunakan metode login yang sesuai atau hubungi Admin.';
+    case 'auth/network-request-failed':
+      return 'Koneksi jaringan ke server Google gagal. Periksa koneksi internet Anda lalu coba lagi.';
+    case 'auth/web-storage-unsupported':
+      return 'Penyimpanan browser diblokir. Aktifkan cookie/penyimpanan untuk situs ini atau buka di tab browser biasa.';
+    default:
+      return parseReadableError(err, 'Gagal masuk dengan akun Google.');
+  }
 }
 
 export function LoginView({
   loginSchoolName,
   initialError = '',
   deniedEmail = '',
-  onAuthenticated,
+  verifying = false,
   onClearDenied,
 }: LoginViewProps) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(initialError);
-  const [blockedEmail, setBlockedEmail] = useState(deniedEmail);
+  const [popupLoading, setPopupLoading] = useState(false);
+  const [localError, setLocalError] = useState('');
 
   const handleGoogleLogin = async () => {
-    setError('');
-    setBlockedEmail('');
+    setLocalError('');
     onClearDenied?.();
-    setLoading(true);
+    setPopupLoading(true);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      const session = await verifyRegisteredGoogleUser(cred.user);
-      const payload = await loadBootstrapData(session);
-      onAuthenticated(session, payload);
+      // Autentikasi tunggal: verifikasi & pemuatan data otomatis ditangani onAuthStateChanged di App.tsx
+      await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user') {
-        setError('Login Google dibatalkan. Silakan coba kembali.');
-      } else if (code === 'NOT_REGISTERED' || code === 'INACTIVE') {
-        const email = auth.currentUser?.email || '';
-        setBlockedEmail(email);
-        setError(err instanceof Error ? err.message : 'Akun Google Anda belum terdaftar.');
-        setCurrentSessionUser(null);
-        await signOut(auth).catch(() => undefined);
-      } else {
-        setError(err instanceof Error ? err.message : 'Gagal masuk dengan akun Google.');
-        setCurrentSessionUser(null);
-        await signOut(auth).catch(() => undefined);
-      }
+      setLocalError(mapFirebaseAuthError(err));
     } finally {
-      setLoading(false);
+      setPopupLoading(false);
     }
   };
 
-  const activeError = error || initialError;
-  const activeBlocked = blockedEmail || deniedEmail;
+  const loading = popupLoading || verifying;
+  const activeError = localError || initialError;
+  const activeBlocked = localError ? '' : deniedEmail;
 
   return (
     <div className="min-h-screen bg-[#F4F6FA] flex items-stretch">
@@ -168,7 +171,7 @@ export function LoginView({
                     <p className="font-semibold">
                       {activeBlocked ? 'Akses Akun Google Ditolak' : 'Gagal Masuk'}
                     </p>
-                    <p className="leading-relaxed">{activeError}</p>
+                    <p className="leading-relaxed break-words">{activeError}</p>
                     {activeBlocked && (
                       <p className="text-[11px] text-red-700/90">
                         Hubungi Admin sekolah untuk mendaftarkan email{' '}
