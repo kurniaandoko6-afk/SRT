@@ -1,0 +1,6 @@
+{
+  "name": "SRT-DiHatiKu",
+  "description": "Aplikasi database sekolah, presensi QR, pemantauan live kelas & asrama, dan pengingat batas waktu siswa untuk SRT 2 Kota Lhokseumawe.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
